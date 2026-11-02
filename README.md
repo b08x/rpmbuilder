@@ -217,4 +217,4 @@ ansible-lint
 pre-commit run --all-files
 ```
 
-**License status:** no LICENSE file exists yet. If you intend to share specs or scripts from this exercise, licensing is pending — flag it before reuse.
+**License:** MIT — see [`LICENSE`](LICENSE). Specs, scripts, and playbooks in this repository may be shared and reused under its terms.
