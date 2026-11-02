@@ -25,6 +25,9 @@ Dedicated standalone repository for provisioning RPM development workstations, c
 ├── scripts/
 │   ├── mock-build.sh             # Workflow automation script for isolated builds
 │   └── clean-cache.sh            # Mock cache & chroot cleanup utility
+├── goals/                        # Tracked objectives (goal/facts/plan per target)
+│   ├── refactor-rpm-roles/       # Completed role-split objective
+│   └── copr-plugin-modules/      # Roadmap: copr-cli modules & Forgejo publishing
 ├── docs/
 │   └── rpm_dev.json              # Architecture and execution graph artifact
 ├── requirements.txt              # Python & tooling requirements
@@ -130,6 +133,13 @@ Reclaim disk space or purge contaminated caches using `clean-cache.sh`:
 | **Rocky + EPEL** | `rocky+epel-10-x86_64` | `custom-epel-z-10.tpl`, `rocky+epel-10-x86_64.cfg` |
 | **AlmaLinux** | `almalinux-10-x86_64` | Native `/etc/mock/almalinux-10-x86_64.cfg` |
 | **AlmaLinux + EPEL** | `almalinux+epel-10-x86_64` | `almalinux+epel.cfg.j2` |
+
+---
+
+## Roadmap
+
+- **copr-cli plugin modules** ([goals/copr-plugin-modules](./goals/copr-plugin-modules/)) — a three-file goal (`goal.md`, `facts.md`, `plan.md`) that provisions `copr-cli` on builders, deploys its `~/.config/copr` API-token config, and adds a submission script that sends mock-built SRPMs to Fedora Copr for server-side rebuilds across chroots, with `--chroot` / `--exclude-chroot` selection mirroring the three mock targets this repository already provisions (`fedora-43-x86_64`, `rocky-10-x86_64`, `almalinux-10-x86_64`).
+- **Forgejo publishing adaptation** (same goal, Phase 2) — publish built RPMs to a self-hosted [Forgejo package registry](https://forgejo.org/docs/latest/user/packages/) via its RPM upload endpoint (`PUT /api/packages/{owner}/rpm/{group}/upload`), using the group layout to mirror the same three chroots (`fedora/43`, `rocky/el10`, `almalinux/el10`), with the served `.repo` file as the consumer-facing URL; republish handling follows the goal's facts.
 
 ---
 
