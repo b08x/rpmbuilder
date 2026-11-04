@@ -222,7 +222,7 @@ pipeline_state:
   ansible: complete # roles/packages/defaults/rubymine.yml + main.yml mirror + playbooks/rubymine.yml authored (bundled), reworked to the downloader model; gates green (see phase_notes.ansible)
   spec: complete # Phase 4 REWORK delivered: roles/packages/files/rubymine/rubymine.spec (downloader model, comment hygiene, bundled-model macros removed) — see phase_notes.spec
   verify: complete # Phase 5 PASS (MAINTENANCE -2, 2026-11-04): all 3 chroots green — NVR rubymine-2026.2.4-2.fc44 / -2.el10 chain complete, warn-and-continue scriptlet verified in the binaries, manifest rendered, EVERY rpmlint finding waived (former launcher-manpage advisory now covered in-header). -1 loop-2 PASS record preserved in phase_notes.verify.downloader_model_loop2.
-  publish: complete # Phase 6 PASS (2026-11-04): runbook publish stage (ansible-playbook playbooks/rubymine.yml --tags publish) submitted both SRPMs to the EXISTING COPR project syncopated — build 11261082 fedora-44-x86_64, build 11261083 epel-10-x86_64, both succeeded; repodata + copr-cli monitor confirm rubymine 2026.2.4-1 binary+src ONLY in those two chroots, zero entries in fedora-43/45 + epel-9 (see phase_notes.publish)
+  publish: complete # Phase 6 PASS (2026-11-04): runbook publish stage (ansible-playbook playbooks/rubymine.yml --tags publish) submitted both SRPMs to the EXISTING COPR project syncopated — build 11261082 fedora-44-x86_64, build 11261083 epel-10-x86_64, both succeeded; repodata + copr-cli monitor confirm rubymine 2026.2.4-1 binary+src ONLY in those two chroots, zero entries in fedora-43/45 + epel-9 (see phase_notes.publish). Maintenance -2 publication (2026-11-04, same path): builds 11261175 (fedora-44-x86_64) + 11261176 (epel-10-x86_64) succeeded; -2 binary+src listed alongside the untouched -1 pair; still zero cross-family entries (see phase_notes.publish.release_2_publication)
 
 phase_notes:
   plan_corrections:
@@ -783,7 +783,7 @@ phase_notes:
         from the almalinux+epel-10-x86_64 result dir (per
         epel_srpm_source), same exclude-chroot discipline as the -1
         publication.
-  publish: # Phase 6 (rpm-repo-publisher) — COMPLETE 2026-11-04; primary runbook path used, no fallback needed
+  publish: # Phase 6 (rpm-repo-publisher) — release -1 COMPLETE 2026-11-04 (record below, intact); maintenance release -2 COMPLETE 2026-11-04 (record under release_2_publication; -1 builds 11261082/11261083 NOT deleted/unlisted — -2 lands on top, dnf resolves -2 as newer)
     status: complete
     invocation: >-
       Runbook path: ansible-playbook playbooks/rubymine.yml --tags publish
@@ -838,3 +838,57 @@ phase_notes:
       - "dnf copr enable b08x/syncopated epel-10-x86_64"
       - https://download.copr.fedorainfracloud.org/results/b08x/syncopated/fedora-44-x86_64/
       - https://download.copr.fedorainfracloud.org/results/b08x/syncopated/epel-10-x86_64/
+
+    release_2_publication: # maintenance release rubymine 2026.2.4-2 (2026-11-04) — segmented so the -1 record above stays intact
+      status: complete
+      invocation: >-
+        Same runbook path: ansible-playbook playbooks/rubymine.yml
+        --tags publish. Play recap: tinybot ok=13 changed=1
+        unreachable=0 failed=0 skipped=0. The stage read the CURRENT
+        builder tree and picked up the -2 SRPMs verbatim (submit-task
+        labels: rubymine-2026.2.4-2.fc44.src.rpm and
+        rubymine-2026.2.4-2.el10.src.rpm — no -1 reference anywhere);
+        one *.src.rpm per mapped dir, sizes matching the -2 manifest
+        artifacts.yml (fc44 29037 B, el10 29158 B). No copr-cli
+        create/delete/reset/fork invoked; -1 builds 11261082/11261083
+        left in place untouched; rocky -2 result is
+        verification-redundant and was NOT separately submitted (same
+        policy as -1).
+      submissions:
+        - copr_chroot: fedora-44-x86_64
+          srpm: /home/b08x/rpmbuild-pipeline/rubymine/results/fedora-44-x86_64/rubymine-2026.2.4-2.fc44.src.rpm
+          command: >-
+            copr-cli build syncopated rubymine-2026.2.4-2.fc44.src.rpm
+            --exclude-chroot fedora-43-x86_64 --exclude-chroot
+            fedora-45-x86_64 --exclude-chroot epel-9-x86_64
+            --exclude-chroot epel-10-x86_64 --nowait
+          build_id: 11261175
+          state: succeeded
+          built_chroots: [fedora-44-x86_64]
+        - copr_chroot: epel-10-x86_64
+          srpm: /home/b08x/rpmbuild-pipeline/rubymine/results/almalinux+epel-10-x86_64/rubymine-2026.2.4-2.el10.src.rpm
+          command: >-
+            copr-cli build syncopated rubymine-2026.2.4-2.el10.src.rpm
+            --exclude-chroot fedora-43-x86_64 --exclude-chroot
+            fedora-44-x86_64 --exclude-chroot fedora-45-x86_64
+            --exclude-chroot epel-9-x86_64 --nowait
+          build_id: 11261176
+          state: succeeded
+          built_chroots: [epel-10-x86_64]
+      repo_state_evidence: >-
+        copr-cli watch-build 11261175 11261176: pending 17:22:36,
+        running 17:23:07, both succeeded 17:24:08. copr-cli monitor
+        syncopated shows rubymine 2026.2.4-2 succeeded under builds
+        11261175 (fedora-44-x86_64) and 11261176 (epel-10-x86_64) —
+        latest-per-chroot view, consistent with -2 superseding -1
+        for dnf resolution. Repodata (primary.xml.gz from the
+        download CDN): fedora-44-x86_64 lists Packages/r/
+        rubymine-2026.2.4-2.fc44.src.rpm +
+        rubymine-2026.2.4-2.fc44.x86_64.rpm with the -1 pair STILL
+        alongside; epel-10-x86_64 lists Packages/r/
+        rubymine-2026.2.4-2.el10.src.rpm +
+        rubymine-2026.2.4-2.el10.x86_64.rpm with the -1 pair
+        alongside (nothing deleted or unlisted). Rubymine entries in
+        fedora-43-x86_64 / fedora-45-x86_64 / epel-9-x86_64
+        primary.xml = zero — no cross-family leakage for -1 or -2.
+      consumer_urls: same as the -1 publication above — same project, same two chroots (dnf copr enable b08x/syncopated[# chroot])
