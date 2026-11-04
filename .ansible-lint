@@ -1,13 +1,10 @@
 ---
 exclude_paths:
   - .ansible/
-  # tasks/ holds per-RPM plan/data documents (cf. tasks/trackboi.yml — plan
-  # facts, pipeline state), never Ansible task lists. This ansible-lint v25
-  # build classifies the top-level tasks/ path as a tasks-file schema and
-  # rejects the data mapping, and its config `kinds` reclassification is not
-  # honored, so the documented-data directory is excluded instead.
-  # roles/<role>/tasks/*.yml are unaffected (pattern is root-anchored).
-  - tasks/
+  # defaults/trackboi.yml is a per-RPM plan/data document (plan facts,
+  # pipeline state), not a vars file. ansible-lint classifies it as
+  # schema[vars] and rejects the data mapping; exclude it explicitly.
+  - roles/packages/defaults/trackboi.yml
 
 skip_list:
   - var-naming[no-role-prefix]

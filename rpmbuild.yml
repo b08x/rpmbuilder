@@ -4,7 +4,7 @@
   become: true
   gather_facts: true
   vars:
-    setup_server_user:
+    build_host_user:
       name: "{{ user.name | default(ansible_user_id) }}"
       groups: ["mock"]
       create_home: true
@@ -32,12 +32,12 @@
       - SPECS
       - SRPMS
 
-    setup_server_install_packages: true
-    setup_server_setup_user: true
-    setup_server_setup_mock: true
+    build_host_install_packages: true
+    build_host_setup_user: true
+    build_host_setup_mock: true
 
   roles:
-    - role: setup_server
-      tags: ["setup_server"]
+    - role: build_host
+      tags: ["build_host"]
     - role: packages
       tags: ["packages"]

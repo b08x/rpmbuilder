@@ -3,11 +3,11 @@
 # Per-RPM task file: trackboi
 # =============================================================================
 # Plan, packaging set, and per-phase state for the trackboi RPM release.
-# Driven by playbooks/trackboi.yml + roles/rpm_pipeline.
+# Driven by playbooks/trackboi.yml + roles/packages (merged pipeline).
 #
 # Phase agents: update `pipeline_state` markers below as your phase completes,
 # and record phase-specific outcomes under `phase_notes`. Variables here are
-# mirrored by roles/rpm_pipeline/defaults/main.yml (rpm_pipeline__* family) —
+# mirrored by roles/packages/defaults/main.yml (rpm_pipeline__* family) —
 # keep the two in sync.
 
 package:
@@ -24,7 +24,7 @@ upstream:
   git_commit: 086e057d81ffc449467bb660388ed5ebb84da615 # tag v0.3.1 -> commit
   source0_url: https://github.com/bumpcore/trackboi/archive/refs/tags/v0.3.1.tar.gz
   source0_file: trackboi-0.3.1.tar.gz
-  reference_clone: files/src/trackboi # controller-side, facts only — its HEAD (480740a) is NOT v0.3.1; the sources stage clones at the tag on the builder
+  reference_clone: roles/packages/files/trackboi (removed reference clone) # controller-side, facts only — its HEAD (480740a) is NOT v0.3.1; the sources stage clones at the tag on the builder
 
 packaging_set:
   # Confirmed by the user at the Phase 2 gate — trackboi ONLY, zero missing
@@ -75,10 +75,10 @@ strategy:
 decisions:
   pipeline_entrypoint: "playbooks/trackboi.yml (hosts: tinybot, become: false)"
   stage_ownership:
-    - "roles/rpm_pipeline/tasks/sources.yml (tags: packages, trackboi, sources, rpm_pipeline)"
-    - "roles/rpm_pipeline/tasks/spec_workspace.yml (tags: packages, trackboi, spec, rpm_pipeline)"
-    - "roles/rpm_pipeline/tasks/build.yml (tags: packages, trackboi, build, rpm_pipeline)"
-    - "roles/rpm_pipeline/tasks/publish.yml (tags: packages, trackboi, publish, rpm_pipeline)"
+    - "roles/packages/tasks/sources.yml (tags: packages, trackboi, sources)"
+    - "roles/packages/tasks/spec_workspace.yml (tags: packages, trackboi, spec)"
+    - "roles/packages/tasks/build.yml (tags: packages, trackboi, build)"
+    - "roles/packages/tasks/publish.yml (tags: packages, trackboi, publish)"
   payload:
     built_on: tinybot (outside mock; bun + just required — just is present, bun must be provisioned)
     workdir: ~/rpmbuild-pipeline/trackboi (builder)
@@ -120,8 +120,8 @@ decisions:
       'copr-cli build --exclude-chroot ... syncopated' invocation pattern.
 
 host_gaps: # discovered on tinybot (AlmaLinux 10.2) at authoring time — provision before Phase 5
-  - bun is NOT installed on tinybot (payload build needs it; provisioning owned by setup_server/operator)
-  - "/etc/mock/almalinux+epel-10-x86_64.cfg was missing on tinybot initially; the Phase 5 verifier deployed the workspace template (roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2) to tinybot and patched the include() bug on the deployed copy only. RESOLVED DURABLY in the workspace template (Phase 3 reopen): include() now carries the .cfg extension and the EPEL baseurl points to /pub/epel/$releasever/Everything/$basearch/ — redeploying via setup_server (rpmbuild.yml) now writes a correct config, superseding the patched copy."
+  - bun is NOT installed on tinybot (payload build needs it; provisioning owned by build_host/operator)
+  - "/etc/mock/almalinux+epel-10-x86_64.cfg was missing on tinybot initially; the Phase 5 verifier deployed the workspace template (roles/build_host/templates/etc/mock/almalinux+epel.cfg.j2) to tinybot and patched the include() bug on the deployed copy only. RESOLVED DURABLY in the workspace template (Phase 3 reopen): include() now carries the .cfg extension and the EPEL baseurl points to /pub/epel/$releasever/Everything/$basearch/ — redeploying via build_host (rpmbuild.yml) now writes a correct config, superseding the patched copy."
 
 operator_runbook:
   sources: ansible-playbook playbooks/trackboi.yml --tags sources
@@ -133,9 +133,9 @@ operator_runbook:
 pipeline_state:
   # Phase agents: mark complete (or failed with a reason in phase_notes) as
   # your phase finishes. ansible gate details below are current.
-  intake: complete # facts gathered, plan recorded, clone present at files/src/trackboi
+  intake: complete # facts gathered, plan recorded, clone present at roles/packages/files/trackboi (removed reference clone)
   deps: complete # dependency map: no missing deps; packaging set confirmed by user
-  ansible: complete # tasks/trackboi.yml + playbooks/trackboi.yml + roles/rpm_pipeline authored; gates green
+  ansible: complete # roles/packages/defaults/trackboi.yml + playbooks/trackboi.yml + roles/packages (merged pipeline) authored; gates green
   spec: complete # Phase 4 (rpm-spec-author): roles/packages/files/trackboi/trackboi.spec authored + sanitized
   verify: complete # Phase 5 re-run (rpm-build-verifier): PASS — all 3 chroots built + rpmlint-reviewed + NVR-verified; see phase_notes.verify
   publish: complete # Phase 6 (rpm-repo-publisher): COPR syncopated builds 11260169 (fedora-44-x86_64) + 11260178 (epel-10-x86_64) succeeded; both repos populated with trackboi-0.3.1-1; see phase_notes.publish
@@ -144,23 +144,23 @@ phase_notes:
   plan_corrections:
     - correction: "COPR target changed per user confirmation: publish to the EXISTING project b08x/syncopated (not a new b08x/trackboi). Project chroots (copr-cli get): fedora-43/44/45-x86_64, epel-9/10-x86_64; this release targets only fedora-44-x86_64 + epel-10-x86_64."
       changes: >-
-        roles/rpm_pipeline/defaults/main.yml: rpm_pipeline__copr_project=b08x/syncopated,
+        roles/packages/defaults/main.yml: rpm_pipeline__copr_project=b08x/syncopated,
         new rpm_pipeline__copr_project_chroots (project fact list) + documented cross-family
-        exclusion rationale; roles/rpm_pipeline/tasks/publish.yml: copr-cli create REMOVED —
+        exclusion rationale; roles/packages/tasks/publish.yml: copr-cli create REMOVED —
         replaced by an existence assertion (fails fast if the project is missing; creation
         is out of remit), and each submission now passes --exclude-chroot for every project
         chroot except its own target (derived from rpm_pipeline__copr_project_chroots |
         difference([target])): f44 excludes f43+f45+epel-9+epel-10; epel-10 excludes
-        f43+f44+f45+epel-9. tasks/trackboi.yml targets.copr + decisions.publish mirrored.
+        f43+f44+f45+epel-9. roles/packages/defaults/trackboi.yml targets.copr + decisions.publish mirrored.
     - correction: "CLI rendering + publish-stage crash fix (Phase 6 publisher evidence; release already published via direct copr-cli fallback): (1) publish.yml 'Find the SRPM' task when-condition typoed the variable as __rpm_pipeline__publish_source_map (undefined) -> crash 'dict2items requires a dictionary, got AnsibleUndefined'; corrected to rpm_pipeline__publish_source_map. (2) per user directive, copr-cli invocations now use the BARE project name 'syncopated' (copr-cli resolves the user from its config): rpm_pipeline__copr_project: syncopated; new rpm_pipeline__copr_user: b08x keeps web/repo URL derivation fully-qualified (https://download.copr.fedorainfracloud.org/results/b08x/syncopated/). Exclusion sets unchanged (f44 submission excludes f43+f45+epel-9+epel-10; epel-10 submission excludes f43+f44+f45+epel-9)."
   phase3_reopens:
     - defect: "spec_workspace stage synced only .spec + /sources/ — support files beside the spec (trackboi.desktop Source2, THIRD-PARTY-LICENSES Source3) never reached ~/rpmbuild/SOURCES on tinybot (Phase 5 evidence: verifier had to scp them)"
-      fix: "roles/rpm_pipeline/tasks/spec_workspace.yml — SOURCES sync now stages EVERY regular file in the package directory (significant condition: spec excluded, .gitkeep excluded); stage header and status report updated accordingly"
-    - defect: "roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2 bug (a): include('almalinux-<major>-<arch>') missing .cfg — mock 6.9: 'ERROR: Could not find included config file: /etc/mock/almalinux-10-x86_64'"
+      fix: "roles/packages/tasks/spec_workspace.yml — SOURCES sync now stages EVERY regular file in the package directory (significant condition: spec excluded, .gitkeep excluded); stage header and status report updated accordingly"
+    - defect: "roles/build_host/templates/etc/mock/almalinux+epel.cfg.j2 bug (a): include('almalinux-<major>-<arch>') missing .cfg — mock 6.9: 'ERROR: Could not find included config file: /etc/mock/almalinux-10-x86_64'"
       fix: "template now include('almalinux-{{ ansible_distribution_major_version }}-{{ target_arch }}.cfg')"
     - defect: "same template bug (b): EPEL baseurl https://dl.fedoraproject.org/pub/epel/el$releasever/BaseOS/$basearch/ returns 404"
       fix: "template now baseurl=https://dl.fedoraproject.org/pub/epel/$releasever/Everything/$basearch/"
-    - check: "sibling mock templates audited for bugs (a)/(b): NOT affected — rocky-10-x86_64.cfg.j2 and rocky+epel-10-x86_64.cfg.j2 use include('...cfg')/.tpl forms and custom-epel-z-10.tpl uses valid metalinks. Suspected (unfixed, out of scope) name mismatches: rocky templates include 'templates/rocky-10.tpl' / 'templates/epel-z-10.tpl' while setup_server deploys those tpls as custom-rocky-10.tpl / custom-epel-z-10.tpl."
+    - check: "sibling mock templates audited for bugs (a)/(b): NOT affected — rocky-10-x86_64.cfg.j2 and rocky+epel-10-x86_64.cfg.j2 use include('...cfg')/.tpl forms and custom-epel-z-10.tpl uses valid metalinks. Suspected (unfixed, out of scope) name mismatches: rocky templates include 'templates/rocky-10.tpl' / 'templates/epel-z-10.tpl' while build_host deploys those tpls as custom-rocky-10.tpl / custom-epel-z-10.tpl."
     - check: "sync conditions validated with a controller-local conditional probe (ansible-playbook on localhost, no tinybot involvement): the 2-backslash search() patterns used in spec_workspace.yml (is search('.spec$'), negations) match as intended."
   ansible:
     syntax_check: "ansible-playbook playbooks/trackboi.yml --syntax-check -> rc 0 (playbook: playbooks/trackboi.yml)"
@@ -169,7 +169,7 @@ phase_notes:
       267 encountered. Last profile that met the validation criteria was 'production'.
     details: >-
       Playbook named after the package (playbooks/trackboi.yml) per directive.
-      Task tags: always, packages, trackboi, rpm_pipeline, sources, spec, build,
+      Task tags: always, packages, trackboi, sources, spec, build,
       publish (ansible-playbook playbooks/trackboi.yml --list-tags). .ansible-lint
       additionally excludes the root-anchored 'tasks/' data directory because this
       ansible-lint v25 build misclassifies the per-RPM plan files there as Ansible
@@ -355,7 +355,7 @@ phase_notes:
       to look up a name or access an attribute in template string ...
       dict2items requires a dictionary, got <class
       'ansible.template.native_helpers.AnsibleUndefined'> instead."
-      Root cause: roles/rpm_pipeline/tasks/publish.yml line 89 'when:' typos
+      Root cause: roles/packages/tasks/publish.yml line 89 'when:' typos
       the variable as __rpm_pipeline__publish_source_map (leading double
       underscore — undefined) while line 85 correctly uses
       rpm_pipeline__publish_source_map. Play recap: tinybot ok=9 changed=0
@@ -364,7 +364,7 @@ phase_notes:
     project_arg: >-
       Both submissions used the fully-qualified name 'b08x/syncopated' (same
       underlying project; the stage default renders 'b08x/syncopated' at
-      roles/rpm_pipeline/defaults/main.yml line 45). Mid-publish user
+      roles/packages/defaults/main.yml line 45). Mid-publish user
       correction: copr-cli invocations must use the bare name 'syncopated'.
       Recorded; all subsequent copr-cli calls (status/monitor/list-builds)
       used 'syncopated'. Existing builds NOT cancelled (destructive op —

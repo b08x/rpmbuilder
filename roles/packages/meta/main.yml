@@ -1,13 +1,16 @@
 ---
-# Packages role metadata
+# Packages role metadata — merged from the former pipeline role
 
 dependencies: []
 galaxy_info:
   author: "Ansible Automation Framework"
-  description: "Sets up user RPM build environment and synchronizes package spec and source files"
+  description: >-
+    Sets up user RPM build environment, synchronizes package spec and source
+    files, and runs the RPM build pipeline (sources, spec workspace, mock
+    build, COPR publish)
   company: ""
   license: MIT
-  min_ansible_version: "2.9"
+  min_ansible_version: "2.15"
 
   platforms:
     - name: Fedora
@@ -22,5 +25,8 @@ galaxy_info:
     - packaging
     - rpmbuild
     - packages
+    - mock
+    - copr
+    - pipeline
 
 allow_duplicates: false

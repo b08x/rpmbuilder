@@ -1,0 +1,105 @@
+{
+  "stage": "interview",
+  "title": "Consolidate roles: setup_server→server, merge rpm_pipeline+packages+root tasks/files",
+  "goalSlug": "consolidate-roles",
+  "questions": [
+    {
+      "id": "merged-role-name",
+      "prompt": "What should the merged role (rpm_pipeline + packages + root tasks/ + root files/) be named?",
+      "description": "Three roles plus root-level dirs collapse into one. 'packages' already holds files/ and build_env; 'rpm_pipeline' holds the per-package build stages. A single name keeps playbook role references simple.",
+      "answerMode": "single-custom",
+      "recommendedAnswer": "packages — it already owns files/ and the packages_ variable family; rpm_pipeline's tasks and root tasks/files fold into it.",
+      "recommendedOptionIds": ["packages"],
+      "options": [
+        { "id": "packages", "label": "packages (keep existing name)" },
+        { "id": "rpm", "label": "rpm" },
+        { "id": "build", "label": "build" },
+        { "id": "pipeline", "label": "pipeline" }
+      ],
+      "required": true
+    },
+    {
+      "id": "server-var-prefix",
+      "prompt": "What variable prefix should the renamed 'server' role use?",
+      "description": "Currently setup_server_* (e.g. setup_server_user, setup_server_setup_mock). Renaming the role to 'server' means variables like server_user, server_setup_mock.",
+      "answerMode": "single-custom",
+      "recommendedAnswer": "server_ — direct rename of setup_server_ → server_ across defaults, vars, tasks, playbooks.",
+      "recommendedOptionIds": ["server_"],
+      "options": [
+        { "id": "server_", "label": "server_ (direct rename)" },
+        { "id": "srv_", "label": "srv_ (abbreviated)" },
+        { "id": "keep_setup_server_", "label": "keep setup_server_ (vars unchanged)" }
+      ],
+      "required": true
+    },
+    {
+      "id": "root-tasks-placement",
+      "prompt": "Where should root tasks/trackboi.yml move inside the merged role?",
+      "description": "Root tasks/trackboi.yml is a YAML data file (package metadata, pipeline state, phase notes) — not Ansible tasks. It's referenced by rpm_pipeline defaults comments. Options: put it in the role's defaults/ or a data/ subdir, or keep it at root.",
+      "answerMode": "single-custom",
+      "recommendedAnswer": "Move into roles/packages/defaults/trackboi.yml (or a data/ dir) — it's package-specific data that belongs with the merged role.",
+      "recommendedOptionIds": ["defaults"],
+      "options": [
+        { "id": "defaults", "label": "roles/<merged>/defaults/trackboi.yml" },
+        { "id": "data", "label": "roles/<merged>/data/trackboi.yml" },
+        { "id": "keep-root", "label": "keep at repo root tasks/trackboi.yml" }
+      ],
+      "required": true
+    },
+    {
+      "id": "root-files-placement",
+      "prompt": "Where should root files/src/trackboi/ (reference git clone) move?",
+      "description": "Root files/src/trackboi is a controller-side reference clone (facts only). It's distinct from roles/packages/files/ which holds spec+source tarballs.",
+      "answerMode": "single-custom",
+      "recommendedAnswer": "Move into roles/packages/files/src/trackboi/ — keeps all file payloads under the merged role's files/ tree.",
+      "recommendedOptionIds": ["role-files"],
+      "options": [
+        { "id": "role-files", "label": "roles/<merged>/files/src/trackboi/" },
+        { "id": "keep-root", "label": "keep at repo root files/src/" },
+        { "id": "remove", "label": "remove it (not needed in role)" }
+      ],
+      "required": true
+    },
+    {
+      "id": "tags-strategy",
+      "prompt": "How should Ansible tags change after the rename/merge?",
+      "description": "Current tags: setup_server, packages, rpm_pipeline, trackboi, sources, spec, build, publish. After rename: setup_server→server. After merge: rpm_pipeline tag could be dropped or kept as alias.",
+      "answerMode": "multi-custom",
+      "recommendedAnswer": "Rename setup_server tag → server. Keep packages tag for merged role. Drop rpm_pipeline tag (redundant with packages). Keep stage tags (sources/spec/build/publish).",
+      "recommendedOptionIds": ["rename-server", "drop-rpm-pipeline"],
+      "options": [
+        { "id": "rename-server", "label": "Rename setup_server tag → server" },
+        { "id": "drop-rpm-pipeline", "label": "Drop rpm_pipeline tag (use packages)" },
+        { "id": "keep-all", "label": "Keep all existing tags as aliases" }
+      ],
+      "required": true
+    },
+    {
+      "id": "docs-scope",
+      "prompt": "Which docs should be updated with the new role names?",
+      "description": "AGENTS.md, README.md, and goals/ docs all reference setup_server and rpm_pipeline. Updating all keeps docs consistent; updating only AGENTS.md+README is minimal.",
+      "answerMode": "multi-custom",
+      "recommendedAnswer": "Update AGENTS.md and README.md (the living docs). Leave goals/ historical docs as-is (they describe past goals, not current state).",
+      "recommendedOptionIds": ["agents-readme", "skip-goals"],
+      "options": [
+        { "id": "agents-readme", "label": "AGENTS.md + README.md" },
+        { "id": "all-docs", "label": "All docs including goals/" },
+        { "id": "skip-goals", "label": "Leave goals/ historical docs unchanged" }
+      ],
+      "required": true
+    },
+    {
+      "id": "playbook-updates",
+      "prompt": "Which playbooks need role reference updates?",
+      "description": "rpmbuild.yml and playbooks/setup_builder.yml reference both setup_server and packages roles. playbooks/trackboi.yml references rpm_pipeline. All three need updating.",
+      "answerMode": "multi-custom",
+      "recommendedAnswer": "Update all three: rpmbuild.yml, playbooks/setup_builder.yml (role: server + role: packages), playbooks/trackboi.yml (role: packages instead of rpm_pipeline).",
+      "recommendedOptionIds": ["all-three"],
+      "options": [
+        { "id": "all-three", "label": "rpmbuild.yml + setup_builder.yml + trackboi.yml" },
+        { "id": "main-only", "label": "rpmbuild.yml + setup_builder.yml only" }
+      ],
+      "required": true
+    }
+  ]
+}

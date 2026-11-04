@@ -1,0 +1,111 @@
+{
+  "stage": "facts",
+  "title": "Consolidate roles: setup_server→build_host, merge rpm_pipeline+packages+root into packages",
+  "goalSlug": "consolidate-roles",
+  "facts": [
+    {
+      "id": "fact-1",
+      "text": "The roles/setup_server directory is renamed to roles/build_host.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-2",
+      "text": "All setup_server_* variables are renamed to build_host_* across defaults/main.yml, vars/*.yml, tasks/*.yml, and playbook vars in rpmbuild.yml and playbooks/setup_builder.yml.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-3",
+      "text": "The Ansible tag 'setup_server' is renamed to 'build_host' in all task files and playbook role references.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-4",
+      "text": "The roles/rpm_pipeline directory is removed; its tasks/ (sources.yml, spec_workspace.yml, build.yml, publish.yml, main.yml), templates/ (artifacts.yml.j2), defaults/, meta/, and README.md are merged into roles/packages/.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-5",
+      "text": "The root-level tasks/trackboi.yml is moved to roles/packages/defaults/trackboi.yml, and all references to it are updated.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-6",
+      "text": "The root-level files/src/trackboi/ directory (reference git clone) is removed from the repository.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-7",
+      "text": "The merged roles/packages/tasks/main.yml imports both the former packages tasks (build_env.yml, sync_files.yml) and the former rpm_pipeline tasks (sources.yml, spec_workspace.yml, build.yml, publish.yml) with appropriate when-conditions and tags.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-8",
+      "text": "rpmbuild.yml and playbooks/setup_builder.yml reference 'role: build_host' and 'role: packages' instead of 'setup_server' and 'packages'/'rpm_pipeline'.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-9",
+      "text": "playbooks/trackboi.yml references 'role: packages' instead of 'role: rpm_pipeline'.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-10",
+      "text": "AGENTS.md and README.md are updated to reflect the new role names (build_host, packages) and directory structure.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": false,
+      "automatedVerification": false
+    },
+    {
+      "id": "fact-11",
+      "text": "ansible-playbook --syntax-check passes on rpmbuild.yml, playbooks/setup_builder.yml, and playbooks/trackboi.yml after the refactor.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-12",
+      "text": "ansible-lint passes without errors on roles/build_host and roles/packages.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    },
+    {
+      "id": "fact-13",
+      "text": "No references to 'setup_server', 'rpm_pipeline', 'tasks/trackboi.yml', or 'files/src/trackboi' remain in any .yml, .yaml, .j2, .cfg, or .md file outside goals/ historical docs.",
+      "accepted": false,
+      "removed": false,
+      "recommendedAutomatedVerification": true,
+      "automatedVerification": true
+    }
+  ]
+}

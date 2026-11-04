@@ -1,8 +1,12 @@
-# RPM Packaging Exercise — `rpmbuild`
+<div align="left">
+
+# Ansible Collection: An RPM Packaging Exercise
 
 This repository is a working exercise in current RPM build practice. You take custom software the distros do not ship — `yaru-theme`, `ydotool`, `input-remapper`, `gtk-layer-shell`, and others — and package it the way upstream Fedora and EL do: spec-driven `rpm-build` trees, clean-chroot reproducible builds under `mock`, `rpmlint` hygiene, and the modern toolchain (`rpm-build`, `rpmdevtools`, `koji`, `fedpkg`, `copr`).
 
 It is the packaging limb of the three-repository stack. The same builder hosts (`gir`, `tinybot`) that compose images and converge workstations also produce the packages those layers draw on. This README is written for both humans and AI coding agents working in the stack.
+
+</div>
 
 ## Stack
 
@@ -17,7 +21,7 @@ Three repositories provision one machine, in order:
 
 The levels feed forward: Ansible describes the builder → the builder runs `mock` → `mock` instantiates a clean chroot from a declared package set → the chroot builds the RPM → the RPM installs into the hosts and images the other layers compose.
 
-Honest seam status: the tie-in today is the shared stack and the shared builder hosts (`gir`, `tinybot`) — not a wired pipeline. The Forgejo publishing phase on the roadmap would make these RPMs consumable as a hosted `.repo` that workstation's `repositories` playbook could consume. That seam is intent, not reality. (Workstation's README describes this repo as an "rpm_dev role"; the actual roles are `setup_server` and `packages` — consider this the current record.)
+Honest seam status: the tie-in today is the shared stack and the shared builder hosts (`gir`, `tinybot`) — not a wired pipeline. The Forgejo publishing phase on the roadmap would make these RPMs consumable as a hosted `.repo` that workstation's `repositories` playbook could consume. That seam is intent, not reality. (Workstation's README describes this repo as an "rpm_dev role"; the actual roles are `build_host` and `packages` — consider this the current record.)
 
 ## What This Repo Provisions
 
@@ -181,9 +185,9 @@ The design principle is chroot mirroring: the same primary targets — one per d
 │   └── group_vars/
 │       └── all.yml               # User identity SSOT and mock cache configurations
 ├── playbooks/
-│   └── setup_builder.yml         # Builder provisioning playbook calling setup_server and packages
+│   └── setup_builder.yml         # Builder provisioning playbook calling build_host and packages
 ├── roles/
-│   ├── setup_server/             # System-level prerequisites (packages, user, mock)
+│   ├── build_host/             # System-level prerequisites (packages, user, mock)
 │   └── packages/                 # User rpmbuild tree, macros, and spec/source sync
 │       ├── defaults/main.yml     # User & build path configurations
 │       ├── tasks/                # Build env & file sync tasks

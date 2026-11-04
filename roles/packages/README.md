@@ -31,7 +31,7 @@ roles/packages/files/
 
 | Variable | Default | Description |
 |---|---|---|
-| `packages_user` | `{{ setup_server_user.name \| default(ansible_user_id) }}` | Target user account owning the `rpmbuild` environment |
+| `packages_user` | `{{ build_host_user.name \| default(ansible_user_id) }}` | Target user account owning the `rpmbuild` environment |
 | `packages_create_directories` | `true` | Whether to create the standard RPM build directories |
 | `packages_setup_macros` | `true` | Whether to deploy the user `.rpmmacros` template |
 | `packages_home_dir` | `{{ ansible_env.HOME }}` | Home directory of the build user |

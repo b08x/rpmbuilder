@@ -22,8 +22,8 @@
       Missing mock config(s) on {{ inventory_hostname }} for:
       {{ __rpm_pipeline__mock_cfg.results | selectattr('stat.exists', 'equalto', false)
       | map(attribute='item') | list | join(', ') }}. Deploy the chroot configs
-      first — /etc/mock deployment is owned by the setup_server role
-      (roles/setup_server/templates/etc/mock/); note the stock Alma+EPEL mock
+      first — /etc/mock deployment is owned by the build_host role
+      (roles/build_host/templates/etc/mock/); note the stock Alma+EPEL mock
       target is named 'alma+epel-10-x86_64'.
 
 - name: Check the staged spec file on the builder

@@ -2,7 +2,7 @@
 # RPM Development Environment role defaults
 
 # User configuration for RPM development
-setup_server_user:
+build_host_user:
   name: "{{ user.name | default(ansible_user_id) }}"
   groups: ["mock"]
   create_home: true
@@ -25,6 +25,6 @@ mock_config:
 mock_targets: "{{ _mock_targets | default([]) }}"
 
 # Package installation control
-setup_server_install_packages: true
-setup_server_setup_user: true
-setup_server_setup_mock: true
+build_host_install_packages: true
+build_host_setup_user: true
+build_host_setup_mock: true

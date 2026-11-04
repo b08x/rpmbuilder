@@ -61,14 +61,14 @@ fi
 │   ├── hosts.yml             # Target builders (gir, tinybot, localhost)
 │   └── group_vars/all.yml    # User identity and mock cache configs
 ├── playbooks/                # High-level playbooks
-│   └── setup_builder.yml     # Calls setup_server and packages roles
+│   └── setup_builder.yml     # Calls build_host and packages roles
 ├── roles/                    # Ansible roles
-│   ├── setup_server/         # System-level prerequisites
+│   ├── build_host/         # System-level prerequisites
 │   │   ├── tasks/           # install.yml, user.yml, mock.yml
 │   │   └── templates/       # Mock configuration templates
-│   └── packages/            # User rpmbuild environment
-│       ├── tasks/           # build_env.yml, sync_files.yml
-│       └── templates/       # .rpmmacros template
+│   └── packages/            # User rpmbuild environment + RPM build pipeline
+│       ├── tasks/           # build_env.yml, sync_files.yml, sources.yml, spec_workspace.yml, build.yml, publish.yml
+│       └── templates/       # .rpmmacros, artifacts.yml.j2
 ├── scripts/                  # Workflow automation
 │   ├── mock-build.sh        # RPM building automation
 │   └── clean-cache.sh       # Cache cleanup utility
@@ -80,7 +80,7 @@ fi
 
 ### Key Components
 
-#### 1. `setup_server` Role
+#### 1. `build_host` Role
 - **Purpose**: System-level prerequisites (packages, user, mock config)
 - **Main Tasks**:
   - `install.yml`: Install RPM development packages
@@ -90,10 +90,14 @@ fi
 - **Mock Configuration**: Custom templates in `templates/etc/mock/` and `files/etc/mock/templates/`
 
 #### 2. `packages` Role  
-- **Purpose**: User rpmbuild environment setup and file synchronization
+- **Purpose**: User rpmbuild environment setup, file synchronization, and RPM build pipeline
 - **Main Tasks**:
   - `build_env.yml`: Create rpmbuild directories and deploy .rpmmacros
   - `sync_files.yml`: Sync .spec files and sources from VCS to target directories
+  - `sources.yml`: Pipeline sources stage — upstream checkout + payload bundle
+  - `spec_workspace.yml`: Pipeline spec stage — sync package files to builder
+  - `build.yml`: Pipeline build stage — mock clean-chroot builds
+  - `publish.yml`: Pipeline publish stage — COPR SRPM submission (opt-in)
 
 #### 3. Core Scripts
 
@@ -117,7 +121,7 @@ fi
 #### 4. Mock Configuration
 - **Targets**: `fedora-43-x86_64`, `fedora-43-aarch64`, `rocky-10-x86_64`, `rocky+epel-10-x86_64`, `almalinux-10-x86_64`, `almalinux+epel-10-x86_64`
 - **Template System**: Jinja2 templates for distribution-specific configurations
-- **Custom Templates**: Located in `roles/setup_server/templates/etc/mock/`
+- **Custom Templates**: Located in `roles/build_host/templates/etc/mock/`
 
 ## Build/Test/Lint Commands
 
@@ -153,10 +157,10 @@ pre-commit install
 ## Code Patterns and Conventions
 
 ### Ansible Patterns
-1. **Role Organization**: Clear separation between `setup_server` (system) and `packages` (user environment) roles
+1. **Role Organization**: Clear separation between `build_host` (system) and `packages` (user environment) roles
 2. **Conditional Imports**: Tasks are imported conditionally based on variables (e.g., `when: packages_create_directories | default(true) | bool`)
 3. **Variable System**: Use of underscores and double underscore patterns for variable grouping
-4. **Tags**: Consistent tagging across tasks for selective execution (e.g., `["setup-server", "mock-setup", "mock-config"]`)
+4. **Tags**: Consistent tagging across tasks for selective execution (e.g., `["build-host", "mock-setup", "mock-config"]`)
 5. **Template Usage**: Jinja2 templates for Mock configuration with proper variable substitution
 
 ### Bash Script Patterns
@@ -213,7 +217,7 @@ The repository uses a goal-based tracking system:
 
 ### Non-Obvious Behaviors
 
-1. **Variable Naming**: Uses double underscore patterns (e.g., `packages__setup_server`) for variable grouping
+1. **Variable Naming**: Uses double underscore patterns (e.g., `packages__build_host`) for variable grouping
 2. **Task Ordering**: Uses conditional imports based on playbook variables
 3. **Template Inheritance**: Mock templates use `include()` statements for modular configuration
 4. **Error Recovery**: `clean-cache.sh` provides multiple cleanup options for different failure scenarios
@@ -242,7 +246,7 @@ The repository uses a goal-based tracking system:
 ## Common Development Workflows
 
 ### Setting Up a New Distribution
-1. Add distribution-specific variables in `roles/setup_server/vars/`
+1. Add distribution-specific variables in `roles/build_host/vars/`
 2. Create mock template configuration in `templates/etc/mock/`
 3. Add mock chroot template in `files/etc/mock/templates/`
 4. Update variable defaults to include new configuration
@@ -326,4 +330,4 @@ free -h && df -h
 
 ## Final Notes
 
-This repository provides a production-ready RPM build environment with Ansible automation. The key to success is understanding the separation between system setup (`setup_server` role) and user environment (`packages` role), along with proper use of the mock build scripts. Always test builds in isolated environments and clean up properly after failures.
+This repository provides a production-ready RPM build environment with Ansible automation. The key to success is understanding the separation between system setup (`build_host` role) and user environment (`packages` role), along with proper use of the mock build scripts. Always test builds in isolated environments and clean up properly after failures.

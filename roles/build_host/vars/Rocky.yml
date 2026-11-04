@@ -1,5 +1,5 @@
 ---
-packages__setup_server:
+packages__build_host:
   - createrepo_c
   - curl
   - diffutils
@@ -32,7 +32,7 @@ packages__dev_tools:
   - less
 
 packages:
-  setup_server: "{{ packages__setup_server + packages__mock_deps + packages__dev_tools }}"
+  build_host: "{{ packages__build_host + packages__mock_deps + packages__dev_tools }}"
 
 mock_configs:
   - src: "rocky-10-x86_64.cfg.j2"

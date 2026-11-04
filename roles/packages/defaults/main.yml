@@ -1,7 +1,7 @@
 ---
 # Packages role defaults
 
-packages_user: "{{ setup_server_user.name | default(builder_user | default(ansible_user_id)) }}"
+packages_user: "{{ build_host_user.name | default(builder_user | default(ansible_user_id)) }}"
 
 packages_create_directories: "{{ builder_create_directories | default(true) }}"
 packages_setup_macros: "{{ builder_setup_macros | default(true) }}"
@@ -9,3 +9,125 @@ packages_home_dir: "{{ builder_home_dir | default(ansible_env.HOME) }}"
 packages_build_dir: "{{ builder_build_dir | default(packages_home_dir ~ '/rpmbuild') }}"
 
 packages_directories: "{{ builder_directories | default(['BUILD', 'RPMS', 'SOURCES', 'SPECS', 'SRPMS']) }}"
+
+# ---------------------------------------------------------------------------
+# Pipeline defaults — merged from the former pipeline role.
+# Trackboi 0.3.1-1%{?dist} pipeline facts.
+#
+# These defaults mirror the plan facts recorded verbatim in
+# defaults/trackboi.yml — keep the two files in sync.
+# Variable family follows the repo's double-underscore grouping pattern
+# (cf. packages__build_host in roles/build_host/vars/).
+# ---------------------------------------------------------------------------
+
+# --- Package identity ---
+rpm_pipeline__package_name: trackboi
+rpm_pipeline__version: "0.3.1"
+rpm_pipeline__release: "1%{?dist}"
+rpm_pipeline__arch: x86_64 # ships ELF under /opt/trackboi — NOT noarch
+rpm_pipeline__summary: "A local-first Kanban desktop app with an MCP server"
+rpm_pipeline__license: MIT
+
+rpm_pipeline__upstream_url: https://github.com/bumpcore/trackboi
+rpm_pipeline__git_tag: v0.3.1
+
+# --- Confirmed packaging set: trackboi ONLY — zero missing deps ---
+rpm_pipeline__packaging_set:
+  - trackboi
+
+# --- Targets — mock chroots (x86_64) and COPR mapping ---
+rpm_pipeline__mock_targets:
+  - fedora-44-x86_64
+  - almalinux+epel-10-x86_64
+  - rocky+epel-10-x86_64
+
+# COPR has no per-clone alma/rocky chroots: the EL10 COPR chroot is the single
+# 'epel-10-x86_64'. Both EL10 mock builds satisfy that chroot; the SRPM is
+# submitted once from the EL10 chroot named in rpm_pipeline__epel_srpm_source.
+#
+# The release publishes to the user's EXISTING COPR project b08x/syncopated.
+# The pipeline NEVER creates the project — the publish stage asserts the
+# project exists and fails fast otherwise.
+#
+# copr-cli invocations use the BARE project name (copr-cli resolves the
+# username from its config, ~/.config/copr); rpm_pipeline__copr_user is kept
+# separate so web/repo URLs still compose the fully-qualified project path:
+#   https://download.copr.fedorainfracloud.org/results/b08x/syncopated/
+rpm_pipeline__copr_project: syncopated # EXISTING project — never created; bare name for copr-cli
+rpm_pipeline__copr_user: b08x # COPR username for URL derivation (repo result path b08x/syncopated)
+rpm_pipeline__copr_chroots: # the project chroots this release targets
+  - fedora-44-x86_64
+  - epel-10-x86_64
+# All chroots currently present in the project (verified via copr-cli get).
+# copr-cli build defaults to ALL project chroots, so each submission carries
+# --exclude-chroot flags for every project chroot EXCEPT its target.
+rpm_pipeline__copr_project_chroots:
+  - fedora-43-x86_64
+  - fedora-44-x86_64
+  - fedora-45-x86_64
+  - epel-9-x86_64
+  - epel-10-x86_64
+# Cross-family SRPM integrity: the fedora-44 submission excludes fedora-43/45,
+# epel-9 AND epel-10; the epel-10 submission excludes fedora-43/44/45 and
+# epel-9. Derived from the two lists above.
+rpm_pipeline__epel_srpm_source: almalinux+epel-10-x86_64
+rpm_pipeline__publish_source_map:
+  fedora-44-x86_64: fedora-44-x86_64
+  epel-10-x86_64: "{{ rpm_pipeline__epel_srpm_source }}"
+
+# --- Stage gating. Publish is opt-in (default false) ---
+# Run explicitly: --tags publish -e rpm_pipeline__stage_publish=true
+rpm_pipeline__stage_sources: true
+rpm_pipeline__stage_spec: true
+rpm_pipeline__stage_build: true
+rpm_pipeline__stage_publish: false
+
+# --- Prebuilt-payload build commands (FULL DESKTOP BUNDLE strategy) ---
+# The Electron-41 bundle is built OUTSIDE mock on the builder with the bun
+# toolchain. The mock build then only validates packaging of the payload
+# tarball: no network, no bun, no electron download inside the chroot.
+rpm_pipeline__bun_install_cmd: "bun install --frozen-lockfile"
+rpm_pipeline__build_cmd: "bun run build"
+rpm_pipeline__ebuild_cmd: "bunx electron-builder --linux --dir --publish never"
+
+# electron-builder --dir output (package.json directories.output: "release")
+rpm_pipeline__ebuild_output_parent: release
+rpm_pipeline__ebuild_output_dir: linux-unpacked
+
+# Payload tarball layout: the linux-unpacked tree is staged under a single
+# top-level dir '<package>-payload-<version>-linux-x64/' and packed from
+# there. The root-dir name is REQUIRED BY THE CONSUMING SPEC (Source1) —
+# keep in sync with roles/packages/files/trackboi/trackboi.spec.
+rpm_pipeline__payload_root_dir: "{{ rpm_pipeline__package_name }}-payload-{{ rpm_pipeline__version }}-linux-x64"
+rpm_pipeline__payload_name: "{{ rpm_pipeline__payload_root_dir }}.tar.gz"
+rpm_pipeline__payload_stage_dir: "{{ rpm_pipeline__workdir }}/payload-stage"
+
+# Builder needs PATH to include the bun install dir when bun is not system-wide.
+rpm_pipeline__bun_path_addition: "{{ ansible_env.HOME }}/.bun/bin"
+
+# Per-task timeouts (seconds). Clean-chroot bootstrap + build can be slow.
+rpm_pipeline__payload_build_timeout: 3600
+rpm_pipeline__mock_build_timeout: 7200
+
+# --- Source0 — upstream GitHub tag archive consumed by the spec ---
+rpm_pipeline__source0_url: "{{ rpm_pipeline__upstream_url }}/archive/refs/tags/{{ rpm_pipeline__git_tag }}.tar.gz"
+rpm_pipeline__source0_name: "{{ rpm_pipeline__package_name }}-{{ rpm_pipeline__version }}.tar.gz"
+
+# --- Paths — controller (workspace) side ---
+rpm_pipeline__workspace_dir: "{{ playbook_dir | dirname }}"
+rpm_pipeline__package_files_dir: "{{ rpm_pipeline__workspace_dir }}/roles/packages/files/{{ rpm_pipeline__package_name }}"
+rpm_pipeline__sources_cache: "{{ rpm_pipeline__package_files_dir }}/sources"
+rpm_pipeline__repo_results_dir: "{{ rpm_pipeline__workspace_dir }}/results/{{ rpm_pipeline__package_name }}"
+rpm_pipeline__mock_build_script: "{{ rpm_pipeline__workspace_dir }}/scripts/mock-build.sh"
+
+# --- Paths — builder side (play host: tinybot) ---
+rpm_pipeline__workdir: "{{ ansible_env.HOME }}/rpmbuild-pipeline/{{ rpm_pipeline__package_name }}"
+rpm_pipeline__src_dir: "{{ rpm_pipeline__workdir }}/src"
+rpm_pipeline__payload_path: "{{ rpm_pipeline__workdir }}/{{ rpm_pipeline__payload_name }}"
+rpm_pipeline__results_dir: "{{ rpm_pipeline__workdir }}/results"
+rpm_pipeline__chroot_result_dir: "{{ rpm_pipeline__results_dir }}/{{ item }}"
+
+# Source tarball + payload land in the builder's rpmbuild tree owned by the
+# packages role convention. packages_* vars are set at the playbook level.
+rpm_pipeline__builder_spec_path: "{{ packages_build_dir }}/SPECS/{{ rpm_pipeline__package_name }}.spec"
+rpm_pipeline__builder_sources_dir: "{{ packages_build_dir }}/SOURCES"

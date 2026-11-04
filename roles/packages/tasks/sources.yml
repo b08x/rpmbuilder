@@ -28,7 +28,7 @@
       strategy needs the bun toolchain on the builder (bun install, bun run
       build, bunx electron-builder). Provision bun first (e.g.
       'curl -fsSL https://bun.sh/install | bash') — provisioning is owned by
-      setup_server, not by this pipeline.
+      build_host, not by this pipeline.
 
 - name: Ensure pipeline work directories exist on the builder
   ansible.builtin.file:

@@ -3,11 +3,11 @@
   ansible.builtin.group:
     name: mock
     state: present
-  tags: ["setup-server", "user-setup"]
+  tags: ["build-host", "user-setup"]
 
 - name: "Add user to mock group"
   ansible.builtin.user:
-    name: "{{ setup_server_user.name }}"
-    groups: "{{ setup_server_user.groups }}"
+    name: "{{ build_host_user.name }}"
+    groups: "{{ build_host_user.groups }}"
     append: true
-  tags: ["setup-server", "user-setup"]
+  tags: ["build-host", "user-setup"]

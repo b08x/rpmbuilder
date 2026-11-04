@@ -37,7 +37,7 @@
       - __rpm_pipeline__copr_check.rc == 0
     fail_msg: >-
       copr-cli was not found on {{ inventory_hostname }} — install the copr-cli
-      package first (provisioning is owned by setup_server).
+      package first (provisioning is owned by build_host).
 
 - name: Check the COPR API configuration
   ansible.builtin.stat:
