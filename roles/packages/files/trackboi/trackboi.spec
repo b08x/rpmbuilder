@@ -76,7 +76,7 @@ Summary:        A local-first Kanban desktop app with an MCP server
 
 License:        MIT
 URL:            https://github.com/bumpcore/trackboi
-Source0:        https://github.com/bumpcore/trackboi/archive/refs/tags/v%{version}.tar.gz
+Source0:        https://github.com/bumpcore/trackboi/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
 # Prebuilt electron-builder linux-unpacked payload (built outside mock on
 # the build host; single top-level dir: trackboi-payload-0.3.1-linux-x64/).
 Source1:        %{name}-payload-%{version}-linux-x64.tar.gz

@@ -70,7 +70,13 @@ decisions:
     built_on: tinybot (outside mock; bun + just required — just is present, bun must be provisioned)
     workdir: ~/rpmbuild-pipeline/trackboi (builder)
     payload_name: trackboi-payload-0.3.1-linux-x64.tar.gz
-    content: the electron-builder linux-unpacked tree, single top-level dir 'linux-unpacked/'
+    content: >-
+      the electron-builder linux-unpacked tree, single top-level dir
+      'trackboi-payload-0.3.1-linux-x64/' inside the tarball. REQUIRED BY THE SPEC
+      (Source1; %prep runs 'test -d trackboi-payload-0.3.1-linux-x64', %install references
+      %{_builddir}/trackboi-0.3.1/trackboi-payload-0.3.1-linux-x64) — the sources stage
+      stages linux-unpacked under that root name (rpm_pipeline__payload_root_dir,
+      generalized as <package>-payload-<version>-linux-x64 for name/version changes).
     spec_consumption: >-
       staged into ~/rpmbuild/SOURCES; expected by the spec (Phase 4) as an
       extra Source (suggested Source1: trackboi-payload-0.3.1-linux-x64.tar.gz)
@@ -115,7 +121,7 @@ pipeline_state:
   deps: complete # dependency map: no missing deps; packaging set confirmed by user
   ansible: complete # tasks/trackboi.yml + playbooks/trackboi.yml + roles/rpm_pipeline authored; gates green
   spec: complete # Phase 4 (rpm-spec-author): roles/packages/files/trackboi/trackboi.spec authored + sanitized
-  verify: pending # Phase 5 (rpm-build-verifier): mock clean-chroot builds + rpmlint per chroot
+  verify: failed # Phase 5 (rpm-build-verifier): all 3 chroots FAIL at buildsrpm (Source0 basename mismatch, Phase 4); alma chroot also fails chroot init (EPEL baseurl 404, Phase 3 template); see phase_notes.verify
   publish: pending # Phase 6 (rpm-repo-publisher): COPR b08x/trackboi submission
 
 phase_notes:
@@ -183,3 +189,96 @@ phase_notes:
         '%autosetup -a 1'. %prep fail-fasts if the payload top dir is not
         'trackboi-payload-0.3.1-linux-x64' (e.g. a bare 'linux-unpacked/' layout).
     build_order: [trackboi] # single package, no dependency packages
+    source0_correction: # REOPEN fix (blocked all three chroots at mock buildsrpm)
+      problem: >-
+        Mock buildsrpm failed with "Bad file: /builddir/build/SOURCES/v0.3.1.tar.gz:
+        No such file or directory" — rpmbuild's msck-source derives the basename
+        from the Source0 URL, which was v0.3.1.tar.gz, while the sources stage
+        stages the verified upstream archive as trackboi-0.3.1.tar.gz.
+      fix: >-
+        Source0 now uses the Fedora-idiomatic local-name URL fragment so the URL
+        basename equals the staged filename:
+        https://github.com/bumpcore/trackboi/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
+        Source1/2/3 untouched (correct basenames already).
+      verification: >-
+        spectool --lf resolves Source0 -> '#/trackboi-0.3.1.tar.gz' (fragment
+        sets local name; upstream URL preserved for spectool -g); rpmspec parses
+        trackboi-0.3.1-1 per dist, arch x86_64; scratch-dir rpmbuild -bs with the
+        four pipeline-staged basenames passes msck-source and writes the SRPM —
+        the exact failing check now passes; rpmlint unchanged: 0 errors, 1
+        justified warning (invalid-url Source1, staged payload artifact).
+  verify:
+    overall_verdict: >-
+      FAIL — no chroot produced artifacts; two blockers routed to owning phases
+      per user decision (STOP), plus two pipeline/template defects surfaced.
+    provisioning:
+      bun: >-
+        bun 1.4.4 installed per-user on tinybot (official installer). The bun
+        PATH export was additionally appended to ~/.bash_profile because the
+        sources stage pre-check runs 'bash -lc' (login bash reads .bash_profile,
+        not the .zshrc the installer touched); sources-stage build tasks already
+        add ~/.bun/bin per-task. Host gap, provisioning-owned: ImageMagick was
+        also missing — payload build (just build -> assets-brand ->
+        scripts/generate-brand-icons.ts) fails 'error: ImageMagick is required
+        to generate app icons. Install `magick` or `convert`.' — installed on
+        tinybot via sudo dnf (ImageMagick).
+      mock_config: >-
+        almalinux+epel-10-x86_64.cfg deployed on tinybot via the repo method
+        (ansible-playbook rpmbuild.yml --limit tinybot --tags mock-config with
+        -e mock_configs override of template almalinux+epel.cfg.j2; NOPASSWD
+        sudo, become not interactive). TWO defects in
+        roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2:
+        (1) include('almalinux-10-x86_64') lacks the '.cfg' extension -> mock
+        6.9: "ERROR: Could not find included config file:
+        /etc/mock/almalinux-10-x86_64". Patched on the DEPLOYED file only
+        (user-approved; /etc/mock/almalinux+epel-10-x86_64.cfg.bak-patch kept);
+        repo template NOT modified — defect stands for re-routing.
+        (2) config_opts['dnf.conf'] += [epel] baseurl https://...
+        /pub/epel/el$releasever/BaseOS/$basearch/ is 404 (HTTP verified).
+        Correct: /pub/epel/10/Everything/$basearch/ (HTTP 200). NOT patched —
+        user ordered STOP for template fix; chroot init fails on it.
+    payload: >-
+      sources stage PASS after provisioning fixes: bun install --frozen-lockfile
+      + bun run build + bunx electron-builder --linux --dir --publish never OK.
+      Payload: roles/packages/files/trackboi/sources/trackboi-payload-0.3.1-
+      linux-x64.tar.gz, 151489414 bytes, single top-level dir
+      'trackboi-payload-0.3.1-linux-x64/' (verified with tar tzf — spec %prep
+      requirement). Source0 trackboi-0.3.1.tar.gz (335601 bytes) staged.
+    spec_workspace: >-
+      stage synced spec + both tarballs, but trackboi.desktop (Source2) and
+      THIRD-PARTY-LICENSES (Source3) were SILENTLY SKIPPED: Phase 3 defect in
+      roles/rpm_pipeline/tasks/spec_workspace.yml — the SPECS sync matches only
+      '\.spec$', the SOURCES sync matches only '/sources/', and support files
+      beside the spec match neither. Manually staged on tinybot per user
+      decision (scp to ~/rpmbuild/SOURCES; md5 verified equal). All four sources
+      present in ~/rpmbuild/SOURCES before the build stage. Defect stands for
+      re-routing to Phase 3.
+    build_verdicts: >-
+      mock clean-chroot builds via mock-build.sh (supported automation),
+      all three declared chroots FAILED, no artifacts produced:
+      - fedora-44-x86_64: FAIL at mock buildsrpm (rpmbuild -bs) — 'error: Bad
+        file: /builddir/build/SOURCES/v0.3.1.tar.gz: No such file or
+        directory'. (mock-srpm tempdir /tmp/mock-srpm-5RHSxf)
+      - almalinux+epel-10-x86_64: FAIL at chroot init (minimal buildroot dnf):
+        'Errors during downloading metadata for repository 'epel': Error:
+        Failed to download metadata for repo 'epel': Cannot download
+        repomd.xml: Cannot download repodata/repomd.xml: All mirrors were
+        tried' — root cause: template EPEL baseurl 404 (see provisioning).
+        (tempdir /tmp/mock-srpm-zgzstI)
+      - rocky+epel-10-x86_64: FAIL at mock buildsrpm (rpmbuild -bs) — same
+        'Bad file' Source0 error as fedora. (tempdir /tmp/mock-srpm-RNavLM)
+      Root cause A (Phase 4): spec Source0 URL basename 'v0.3.1.tar.gz' !=
+      staged filename 'trackboi-0.3.1.tar.gz' (source0_file); rpmbuild -bs
+      'Bad file'. Standard fix: '#/%{name}-%{version}.tar.gz' fragment on
+      Source0 (or stage the file under the URL basename). User ordered STOP
+      for Phase 4 fix — spec untouched.
+      Root cause B (Phase 3/provisioning): EPEL baseurl defect above. User
+      ordered STOP for template fix.
+      No srpm rebuilds, no rpmlint on binaries (no artifacts), no scrubs
+      performed; no retries — failures are deterministic, not stale-chroot.
+    next: >-
+      Re-enter Phase 4 for the Source0 fix + Phase 3 for the spec_workspace
+      support-file sync and the setup_server mock template include/baseurl
+      defects, then re-run the sources/spec/build stages (spec stage note:
+      manual Source2/Source3 staging and the deployed-file mock patches must
+      be superseded by the fixed pipeline before the release is clean).
