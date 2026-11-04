@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=RubyMine
+GenericName=Ruby IDE
+Comment=Intelligent Ruby and Rails IDE
+Exec=rubymine %f
+Icon=rubymine
+Terminal=false
+Categories=Development;IDE;
+Keywords=ruby;rails;rubygems;rake;IDE;debugger;
+StartupWMClass=jetbrains-rubymine

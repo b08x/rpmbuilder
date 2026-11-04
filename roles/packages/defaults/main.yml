@@ -12,28 +12,35 @@ packages_directories: "{{ builder_directories | default(['BUILD', 'RPMS', 'SOURC
 
 # ---------------------------------------------------------------------------
 # Pipeline defaults — merged from the former pipeline role.
-# Trackboi 0.3.1-1%{?dist} pipeline facts.
+# RubyMine 2026.2.4-1%{?dist} pipeline facts.
 #
 # These defaults mirror the plan facts recorded verbatim in
-# defaults/trackboi.yml — keep the two files in sync.
+# defaults/rubymine.yml — keep the two files in sync.
 # Variable family follows the repo's double-underscore grouping pattern
 # (cf. packages__build_host in roles/build_host/vars/).
+#
+# NOTE: the rpm_pipeline__* family mirrors the ACTIVE release only. It
+# previously mirrored trackboi 0.3.1 (that release is complete and
+# published; its durable record is roles/packages/defaults/trackboi.yml).
 # ---------------------------------------------------------------------------
 
 # --- Package identity ---
-rpm_pipeline__package_name: trackboi
-rpm_pipeline__version: "0.3.1"
+rpm_pipeline__package_name: rubymine
+rpm_pipeline__version: "2026.2.4"
 rpm_pipeline__release: "1%{?dist}"
-rpm_pipeline__arch: x86_64 # ships ELF under /opt/trackboi — NOT noarch
-rpm_pipeline__summary: "A local-first Kanban desktop app with an MCP server"
-rpm_pipeline__license: MIT
+rpm_pipeline__arch: x86_64 # ships ELF under /opt/rubymine — NOT noarch
+rpm_pipeline__summary: "JetBrains RubyMine IDE — intelligent Ruby and Rails IDE (prebuilt bundled distribution)"
+rpm_pipeline__license: >-
+  Proprietary (JetBrains Tools User Agreement); bundled JBR 25 runtime is
+  OpenJDK GPL-2.0-with-Classpath-exception-2.0 (310-entry third-party
+  license inventory under license/)
 
-rpm_pipeline__upstream_url: https://github.com/bumpcore/trackboi
-rpm_pipeline__git_tag: v0.3.1
+rpm_pipeline__upstream_url: https://www.jetbrains.com/ruby/
+rpm_pipeline__build_number: RM-262.11879.97 # JetBrains product build id — NO git upstream (no git_tag)
 
-# --- Confirmed packaging set: trackboi ONLY — zero missing deps ---
+# --- Confirmed packaging set: rubymine ONLY — zero missing deps ---
 rpm_pipeline__packaging_set:
-  - trackboi
+  - rubymine
 
 # --- Targets — mock chroots (x86_64) and COPR mapping ---
 rpm_pipeline__mock_targets:
@@ -43,7 +50,7 @@ rpm_pipeline__mock_targets:
 
 # COPR has no per-clone alma/rocky chroots: the EL10 COPR chroot is the single
 # 'epel-10-x86_64'. Both EL10 mock builds satisfy that chroot; the SRPM is
-# submitted once from the EL10 chroot named in rpm_pipeline__epel_srpm_source.
+# submitted once for it, from the EL10 chroot named in rpm_pipeline__epel_srpm_source.
 #
 # The release publishes to the user's EXISTING COPR project b08x/syncopated.
 # The pipeline NEVER creates the project — the publish stage asserts the
@@ -71,47 +78,42 @@ rpm_pipeline__copr_project_chroots:
 # epel-9 AND epel-10; the epel-10 submission excludes fedora-43/44/45 and
 # epel-9. Derived from the two lists above.
 rpm_pipeline__epel_srpm_source: almalinux+epel-10-x86_64
+rpm_pipeline__copr_nowait: true # publish stage submits with --nowait (plan targets.copr.nowait)
 rpm_pipeline__publish_source_map:
   fedora-44-x86_64: fedora-44-x86_64
   epel-10-x86_64: "{{ rpm_pipeline__epel_srpm_source }}"
 
-# --- Stage gating. Publish is opt-in (default false) ---
-# Run explicitly: --tags publish -e rpm_pipeline__stage_publish=true
-rpm_pipeline__stage_sources: true
+# --- Stage gating ---
+# Sources stage DISABLED for rubymine: the sources.yml stage is shaped around
+# a git checkout + builder-side payload build (trackboi flow). RubyMine has
+# no git upstream and no compilation — the prebuilt upstream tarball IS the
+# payload and already sits at roles/packages/files/rubymine/; the spec stage's
+# recursive SOURCES sync stages it into ~/rpmbuild/SOURCES on the builder.
+rpm_pipeline__stage_sources: false
 rpm_pipeline__stage_spec: true
 rpm_pipeline__stage_build: true
-rpm_pipeline__stage_publish: false
+# Publish is OPT-IN per the runbook but ENABLED in these defaults for this
+# release (user confirmed COPR publication, --nowait semantics). Still only
+# run '--tags publish' after the Phase 5 verification verdict has passed.
+rpm_pipeline__stage_publish: true
 
-# --- Prebuilt-payload build commands (FULL DESKTOP BUNDLE strategy) ---
-# The Electron-41 bundle is built OUTSIDE mock on the builder with the bun
-# toolchain. The mock build then only validates packaging of the payload
-# tarball: no network, no bun, no electron download inside the chroot.
-rpm_pipeline__bun_install_cmd: "bun install --frozen-lockfile"
-rpm_pipeline__build_cmd: "bun run build"
-rpm_pipeline__ebuild_cmd: "bunx electron-builder --linux --dir --publish never"
+# --- Strategy (consumed by the build-stage artifacts manifest template) ---
+rpm_pipeline__strategy: >-
+  prebuilt JetBrains bundle — no compilation (payload is the upstream
+  Source0 tarball; prep unpacks, install places the tree under /opt/rubymine)
 
-# electron-builder --dir output (package.json directories.output: "release")
-rpm_pipeline__ebuild_output_parent: release
-rpm_pipeline__ebuild_output_dir: linux-unpacked
+# --- Source0 — the prebuilt upstream bundle tarball (payload IS Source0) ---
+# Verified in-workspace at plan time:
+# roles/packages/files/rubymine/{{ rpm_pipeline__source0_name }}
+rpm_pipeline__source0_url: "https://download.jetbrains.com/ruby/RubyMine-{{ rpm_pipeline__version }}.tar.gz"
+rpm_pipeline__source0_name: "RubyMine-{{ rpm_pipeline__version }}.tar.gz"
+rpm_pipeline__source0_size: 1093000047 # bytes (1,093,000,047 B)
+rpm_pipeline__source0_sha256: "664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a"
+rpm_pipeline__source0_root_dir: "RubyMine-{{ rpm_pipeline__version }}" # single top-level dir inside the tarball — %prep must not re-root it
 
-# Payload tarball layout: the linux-unpacked tree is staged under a single
-# top-level dir '<package>-payload-<version>-linux-x64/' and packed from
-# there. The root-dir name is REQUIRED BY THE CONSUMING SPEC (Source1) —
-# keep in sync with roles/packages/files/trackboi/trackboi.spec.
-rpm_pipeline__payload_root_dir: "{{ rpm_pipeline__package_name }}-payload-{{ rpm_pipeline__version }}-linux-x64"
-rpm_pipeline__payload_name: "{{ rpm_pipeline__payload_root_dir }}.tar.gz"
-rpm_pipeline__payload_stage_dir: "{{ rpm_pipeline__workdir }}/payload-stage"
-
-# Builder needs PATH to include the bun install dir when bun is not system-wide.
-rpm_pipeline__bun_path_addition: "{{ ansible_env.HOME }}/.bun/bin"
-
-# Per-task timeouts (seconds). Clean-chroot bootstrap + build can be slow.
-rpm_pipeline__payload_build_timeout: 3600
+# Per-task timeouts (seconds). Clean-chroot bootstrap + build of a 1.09 GB
+# payload can be slow.
 rpm_pipeline__mock_build_timeout: 7200
-
-# --- Source0 — upstream GitHub tag archive consumed by the spec ---
-rpm_pipeline__source0_url: "{{ rpm_pipeline__upstream_url }}/archive/refs/tags/{{ rpm_pipeline__git_tag }}.tar.gz"
-rpm_pipeline__source0_name: "{{ rpm_pipeline__package_name }}-{{ rpm_pipeline__version }}.tar.gz"
 
 # --- Paths — controller (workspace) side ---
 rpm_pipeline__workspace_dir: "{{ playbook_dir | dirname }}"
@@ -122,12 +124,9 @@ rpm_pipeline__mock_build_script: "{{ rpm_pipeline__workspace_dir }}/scripts/mock
 
 # --- Paths — builder side (play host: tinybot) ---
 rpm_pipeline__workdir: "{{ ansible_env.HOME }}/rpmbuild-pipeline/{{ rpm_pipeline__package_name }}"
-rpm_pipeline__src_dir: "{{ rpm_pipeline__workdir }}/src"
-rpm_pipeline__payload_path: "{{ rpm_pipeline__workdir }}/{{ rpm_pipeline__payload_name }}"
 rpm_pipeline__results_dir: "{{ rpm_pipeline__workdir }}/results"
-rpm_pipeline__chroot_result_dir: "{{ rpm_pipeline__results_dir }}/{{ item }}"
 
-# Source tarball + payload land in the builder's rpmbuild tree owned by the
-# packages role convention. packages_* vars are set at the playbook level.
+# Payload + spec land in the builder's rpmbuild tree owned by the packages
+# role convention. packages_* vars are set at the playbook level.
 rpm_pipeline__builder_spec_path: "{{ packages_build_dir }}/SPECS/{{ rpm_pipeline__package_name }}.spec"
 rpm_pipeline__builder_sources_dir: "{{ packages_build_dir }}/SOURCES"

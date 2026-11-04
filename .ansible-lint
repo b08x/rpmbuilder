@@ -1,10 +1,11 @@
 ---
 exclude_paths:
   - .ansible/
-  # defaults/trackboi.yml is a per-RPM plan/data document (plan facts,
-  # pipeline state), not a vars file. ansible-lint classifies it as
-  # schema[vars] and rejects the data mapping; exclude it explicitly.
+  # defaults/<package>.yml files are per-RPM plan/data documents (plan facts,
+  # pipeline state), not vars files. ansible-lint classifies them as
+  # schema[vars] and rejects the data mapping; exclude them explicitly.
   - roles/packages/defaults/trackboi.yml
+  - roles/packages/defaults/rubymine.yml
 
 skip_list:
   - var-naming[no-role-prefix]

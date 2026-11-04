@@ -1,0 +1,275 @@
+---
+# =============================================================================
+# Per-RPM task file: rubymine
+# =============================================================================
+# Plan, packaging set, and per-phase state for the rubymine RPM release.
+# Driven by playbooks/rubymine.yml + roles/packages (merged pipeline).
+#
+# Phase agents: update `pipeline_state` markers below as your phase completes,
+# and record phase-specific outcomes under `phase_notes`. Variables here are
+# mirrored by roles/packages/defaults/main.yml (rpm_pipeline__* family) —
+# keep the two in sync.
+
+package:
+  name: rubymine
+  version: "2026.2.4"
+  release: "1%{?dist}"
+  arch: x86_64 # ships ELF under /opt/rubymine — NOT noarch
+  summary: "JetBrains RubyMine IDE — intelligent Ruby and Rails IDE (prebuilt bundled distribution)"
+  license: >-
+    Proprietary (JetBrains Tools User Agreement). Bundles the JetBrains
+    Runtime JBR 25 (OpenJDK, GPL-2.0-with-Classpath-exception-2.0) and a
+    310-entry third-party license inventory under license/ — Phase 4
+    decides the packaged license presentation (cf. trackboi's
+    THIRD-PARTY-LICENSES Source).
+
+upstream:
+  url: https://www.jetbrains.com/ruby/
+  build_number: RM-262.11879.97 # JetBrains product build identifier
+  model: >-
+    prebuilt binary distribution — NO git upstream, NO reference clone
+    (reference-clone concerns do not apply). Unlink trackboi, there is no
+    git_tag/git_commit: the upstream artifact is the download tarball.
+  source0_url: https://download.jetbrains.com/ruby/RubyMine-2026.2.4.tar.gz
+  source0_file: RubyMine-2026.2.4.tar.gz
+  source0_size: 1093000047 # 1,093,000,047 B; verified in-workspace at plan time
+  source0_sha256: 664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a # verified in-workspace at plan time
+  source0_layout: >-
+    single top-level directory 'RubyMine-2026.2.4/' inside the tarball —
+    %prep must consume it under that name (no re-rooting). The spec's
+    Source0 basename must equal the staged filename (rpmbuild's msck-source
+    derives the basename from the Source0 URL — use a '#/' local-name
+    fragment if the URL basename would differ, per the trackboi Phase 4
+    lesson). The URL basename matches, so no fragment should be needed.
+  payload_location:
+    controller_path: >-
+      roles/packages/files/rubymine/RubyMine-2026.2.4.tar.gz — prebuilt
+      payload ALREADY in the workspace (size + sha256 verified in place).
+      1.09 GB: never copied or moved on the controller; its only transfer
+      is the spec stage's controller->builder copy into rpmbuild SOURCES.
+    builder_target: ~/rpmbuild/SOURCES/RubyMine-2026.2.4.tar.gz (via the spec stage — see decisions.sources_mechanism)
+
+packaging_set:
+  # Confirmed by the user at the Phase 2 gate — rubymine ONLY, zero missing
+  # deps; all runtime deps available in stock f44 + EL10 repos with
+  # identical names across families.
+  packages:
+    - rubymine
+  missing_deps: []
+
+targets:
+  build_host: tinybot # inventory host, ansible_host 192.168.41.11 (ssh)
+  mock_chroots: # x86_64
+    - fedora-44-x86_64
+    - almalinux+epel-10-x86_64
+    - rocky+epel-10-x86_64
+  copr:
+    project: "syncopated" # bare CLI name — copr-cli resolves the username from its config. EXISTING (verified via 'copr-cli get syncopated') — publication must SKIP creation; copr-cli create on an existing project errors
+    fully_qualified: b08x/syncopated
+    repo_results_url: https://download.copr.fedorainfracloud.org/results/b08x/syncopated/
+    chroots: # this release targets ONLY these two project chroots
+      - fedora-44-x86_64
+      - epel-10-x86_64 # COPR has no per-clone alma/rocky chroots — both EL10 mock chroots satisfy this single chroot
+    project_chroots: # chroots factually present in b08x/syncopated (via copr-cli get)
+      - fedora-43-x86_64
+      - fedora-44-x86_64
+      - fedora-45-x86_64
+      - epel-9-x86_64
+      - epel-10-x86_64
+    exclude_chroots: # project chroots NOT targeted by this release
+      - fedora-43-x86_64
+      - fedora-45-x86_64
+      - epel-9-x86_64
+    # Cross-family SRPM integrity: each submission additionally excludes the
+    # other family so a submission builds ONLY its own target chroot —
+    # the fedora-44 SRPM also excludes epel-10-x86_64; the .el10 SRPM (from
+    # almalinux+epel-10-x86_64) also excludes fedora-43/44/45. The publish
+    # stage derives both exclusion sets from project_chroots minus the target.
+    epel_srpm_source: almalinux+epel-10-x86_64 # the epel-10 SRPM is submitted once, from this mock chroot
+    nowait: true
+
+strategy:
+  name: prebuilt JetBrains IDE bundle (no compilation)
+  text: |
+    The upstream RubyMine distribution tarball IS the payload. The spec
+    performs no compilation: %prep unpacks the single top-level directory
+    RubyMine-2026.2.4/, %install places the tree under /opt/rubymine. There
+    is NO git checkout and NO source build on the builder — the mock build
+    only validates packaging of the prebuilt bundle (no network inside the
+    chroot). Same release shape as trackboi's prebuilt-bundle strategy, but
+    the payload arrives prebuilt from JetBrains (not built outside mock by
+    the pipeline).
+
+decisions:
+  pipeline_entrypoint: "playbooks/rubymine.yml (hosts: tinybot, become: false)"
+  stage_ownership:
+    - "roles/packages/tasks/sources.yml (tags: packages, sources) — DISABLED for this release (see sources_mechanism below)"
+    - "roles/packages/tasks/spec_workspace.yml (tags: packages, spec)"
+    - "roles/packages/tasks/build.yml (tags: packages, build)"
+    - "roles/packages/tasks/publish.yml (tags: packages, publish)"
+  sources_mechanism:
+    decision: >-
+      rpm_pipeline__stage_sources = FALSE for this release. The sources stage
+      (roles/packages/tasks/sources.yml) is parameterized around trackboi's
+      flow — ansible.builtin.git clone of rpm_pipeline__upstream_url at
+      rpm_pipeline__git_tag plus a bun-powered payload build outside mock —
+      none of which applies to rubymine (no git upstream, no compilation;
+      the prebuilt upstream tarball IS the payload and is already in the
+      workspace). The mechanism consistent with the role design is therefore
+      the spec_workspace stage's recursive SOURCES sync
+      (roles/packages/tasks/spec_workspace.yml): EVERY regular file under
+      roles/packages/files/rubymine/ — the repo-convention package dir — is
+      staged into ~/rpmbuild/SOURCES on tinybot, which is exactly where the
+      payload already sits (roles/packages/files/rubymine/
+      RubyMine-2026.2.4.tar.gz at the package dir root; no sources/ subdir
+      needed for a single-file payload). The 1,093,000,047-byte tarball is
+      never copied or moved on the controller; its single transfer is the
+      spec stage's controller->builder ansible.builtin.copy.
+    rationale: >-
+      Per the plan directive to pick the mechanism consistent with the role
+      design: sources.yml cannot consume a local tarball (it is shaped
+      around git clone + builder-side bundle build), while spec_workspace
+      stages the whole package directory by design. A rubymine run with
+      '--tags sources' is a harmless no-op (the import's when-condition
+      evaluates False), so the runbook below omits it.
+  sources_placement:
+    controller_cache: roles/packages/files/rubymine/ # payload at the package dir root per the plan facts; synced from there by the spec stage
+    builder_target: ~/rpmbuild/SOURCES/ (on tinybot)
+    expected_files: # what the spec (Phase 4) should reference
+      - RubyMine-2026.2.4.tar.gz # Source0, prebuilt JetBrains bundle (permanent download URL exists — no invalid-url waiver expected)
+  build:
+    script: scripts/mock-build.sh (supported automation; runs from the workspace via ansible.builtin.script)
+    per_chroot: SRPM + RPM into ~/rpmbuild-pipeline/rubymine/results/<chroot>/ (builder), fetched to
+      results/rubymine/<chroot>/ (workspace), manifest results/rubymine/artifacts.yml
+    timeout: rpm_pipeline__mock_build_timeout 7200 s (1.09 GB SRPM upload per chroot — Phase 5 watches for hangs)
+  publish:
+    stage_flag: >-
+      rpm_pipeline__stage_publish = TRUE in the role defaults for this
+      release (user confirmed COPR publication; --nowait semantics per
+      targets.copr.nowait). The stage remains process-gated on the Phase 5
+      verdict — do not run '--tags publish' before verification passes.
+    create: "SKIP — b08x/syncopated already exists; the publish stage asserts existence and never calls copr-cli create"
+    submit: >-
+      copr-cli build syncopated <srpm> --exclude-chroot <each project chroot
+      except the submission's own target> --nowait. fedora-44 submission
+      excludes fedora-43/45 + epel-9 + epel-10 (builds ONLY fedora-44-x86_64);
+      .el10 submission (SRPM from almalinux+epel-10-x86_64, per
+      epel_srpm_source) excludes fedora-43/44/45 + epel-9 (builds ONLY
+      epel-10-x86_64). Bare project name 'syncopated' on the copr-cli
+      invocation; the fully-qualified form composes web/repo URLs.
+
+operator_runbook:
+  spec: ansible-playbook playbooks/rubymine.yml --tags spec # stages payload + spec into ~/rpmbuild/{SOURCES,SPECS} on tinybot
+  build: ansible-playbook playbooks/rubymine.yml --tags build
+  publish: ansible-playbook playbooks/rubymine.yml --tags publish
+  full_run: ansible-playbook playbooks/rubymine.yml # spec + build (+ publish: stage flag is true this release; keep it out of batch runs until Phase 5 passes)
+  notes: >-
+    The sources tag/stage is a no-op for this release (disabled in defaults).
+    All stage facts are overridable with -e per the packages role design.
+
+pipeline_state:
+  # Phase agents: mark complete (or failed with a reason in phase_notes) as
+  # your phase finishes. ansible gate details below are current.
+  intake: complete # facts gathered, plan recorded; upstream payload tarball verified in place (size + sha256 above)
+  deps: complete # dependency map: rubymine only, missing_deps empty; packaging set confirmed by user at the Phase 2 gate
+  ansible: complete # roles/packages/defaults/rubymine.yml + main.yml mirror + playbooks/rubymine.yml authored; gates green (see phase_notes.ansible)
+  spec: pending # Phase 4 (rpm-spec-author) — expected at roles/packages/files/rubymine/rubymine.spec
+  verify: pending # Phase 5 (rpm-build-verifier) — mock clean-chroot builds in the three declared chroots
+  publish: pending # Phase 6 (rpm-repo-publisher) — COPR syncopated, chroots fedora-44-x86_64 + epel-10-x86_64
+
+phase_notes:
+  plan_corrections:
+    - correction: >-
+        Mirror hand-off: roles/packages/defaults/main.yml's rpm_pipeline__*
+        family mirrors the ACTIVE release only; it was switched from the
+        completed-and-published trackboi 0.3.1 facts to the rubymine 2026.2.4
+        facts for this release. Trackboi's durable record remains
+        roles/packages/defaults/trackboi.yml (plan facts + phase outcomes)
+        — re-activating a trackboi pipeline run would require restoring its
+        mirror first. Plan-file facts for rubymine and the main.yml mirror
+        are in sync as of this Phase 3 run.
+  phase3:
+    - check: >-
+        Known publish.yml defect (trackboi stage crash 'Unable to look up a
+        name ... dict2items requires a dictionary, got AnsibleUndefined'):
+        VERIFIED FIXED in the workspace, no change required. The 'Find the
+        SRPM for each COPR chroot' task's when-condition now reads
+        'rpm_pipeline__publish_source_map | dict2items | length > 0'
+        (roles/packages/tasks/publish.yml line 91; the loop on line 87
+        likewise), and no __rpm_pipeline__publish_source_map reference
+        remains anywhere in the stage (grep-verified; fix present since the
+        last commit touching the file). Serves rubymine unchanged.
+    - check: >-
+        Superset COPR-bare-name check (trackboi phase note follow-up): the
+        stage default already renders the bare name — rpm_pipeline__copr_project:
+        syncopated in roles/packages/defaults/main.yml, with
+        rpm_pipeline__copr_user: b08x composing the fully-qualified
+        web/repo URLs. The publish stage invokes
+        'copr-cli build {{ rpm_pipeline__copr_project }}' → bare 'syncopated'.
+        Serves rubymine correctly; no change required.
+    - fix: >-
+        roles/packages/templates/artifacts.yml.j2 (build-stage manifest —
+        required supporting template under the packages role): it
+        hardcoded '{{ rpm_pipeline__git_tag }}' and trackboi-specific text
+        ('generated_by ... (playbooks/trackboi.yml)', the Electron-41
+        bundle_strategy line). With rubymine's mirror carrying no git_tag,
+        the build stage would have crashed rendering
+        results/rubymine/artifacts.yml (Phase 5 latent defect). Template now
+        parameterizes both lines with defaults:
+        'bundle_strategy: {{ rpm_pipeline__strategy | default(...) }}' and
+        'git_tag: {{ rpm_pipeline__git_tag | default('none — prebuilt
+        bundle, no git upstream') }}'; generated_by no longer names the
+        trackboi playbook.
+    - fix: >-
+        roles/packages/defaults/main.yml: publish.yml consumes
+        rpm_pipeline__copr_nowait (' --nowait' rendering), but the variable
+        was never mirrored from the trackboi plan (targets.copr.nowait) —
+        a latent mirror gap that would crash the publish stage after the
+        dict2items fix. Now mirrored for rubymine:
+        rpm_pipeline__copr_nowait: true (plan targets.copr.nowait).
+    - check: >-
+        .ansible-lint: added roles/packages/defaults/rubymine.yml to
+        exclude_paths with the same rationale as trackboi.yml — the per-RPM
+        plan file is a plan/state data document, not a vars file that
+        ansible-lint's schema[vars] can validate.
+    - note: >-
+        Context7 MCP documentation tools were not reachable from this run
+        environment (no such connector available); API guidance was taken
+        from the working trackboi precedent and validated empirically —
+        ansible-playbook --syntax-check + ansible-lint gates below. All
+        modules/keywords used are the same already-valid patterns from the
+        repository (import_tasks/copy/template/roles/tags semantics).
+    - note: >-
+        Stage imports in roles/packages/tasks/main.yml carry the trackboi
+        tag on the pipeline stage imports (tags: packages, trackboi,
+        <stage>). Left untouched per scope discipline: per-package selection
+        works via the playbooks/rubymine.yml role tag ([packages, rubymine]),
+        stage selection via the stage tags (--tags spec|build|publish).
+  ansible:
+    syntax_check: >-
+      ansible-playbook playbooks/rubymine.yml --syntax-check -> rc 0
+      (playbook: playbooks/rubymine.yml). rpmbuild.yml and
+      playbooks/trackboi.yml re-checked for regression after the main.yml
+      mirror switch: both rc 0.
+    ansible_lint: >-
+      ansible-lint (full repo, after the mirror switch + template fix) ->
+      'Passed: 0 failure(s), 0 warning(s) in 39 files processed of 98
+      encountered. Last profile that met the validation criteria was
+      'production'.' The per-RPM plan files (trackboi.yml, rubymine.yml) are
+      exclude_paths data documents per the .ansible-lint rationale.
+    details: >-
+      Playbook named after the package (playbooks/rubymine.yml) per
+      directive; mirrors playbooks/trackboi.yml conventions (hosts: tinybot,
+      become: false, packages_user/packages_home_dir/packages_build_dir/
+      packages_directories/packages_setup_macros vars, roles: packages, tags
+      [packages, rubymine]). Stage facts live in the role defaults,
+      overridable with -e.
+  spec:
+    expectation: >-
+      Not started — Phase 4 (rpm-spec-author) owns. Guidance from this plan:
+      Source0 RubyMine-2026.2.4.tar.gz (staged in ~/rpmbuild/SOURCES by the
+      spec stage; basename URL match, msck-source lesson from trackboi),
+      single top-level dir in %prep, %install to /opt/rubymine, arch x86_64,
+      release 1%{?dist}, license presentation from package.license above.
+  verify: { status: pending } # Phase 5 (rpm-build-verifier)
+  publish: { status: pending } # Phase 6 (rpm-repo-publisher)

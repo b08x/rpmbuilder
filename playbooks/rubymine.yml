@@ -1,0 +1,26 @@
+---
+- name: RubyMine RPM build pipeline (spec workspace, mock build, COPR publish)
+  hosts: tinybot
+  gather_facts: true
+  become: false
+  vars:
+    # packages-role conventions (same expressions rpmbuild.yml uses) so the
+    # packages role can reuse its .rpmmacros template and the ~/rpmbuild tree
+    # layout.
+    packages_user: "{{ user.name | default(ansible_user_id) }}"
+    packages_home_dir: "{{ user.home | default(ansible_env.HOME) }}"
+    packages_build_dir: "{{ packages_home_dir }}/rpmbuild"
+    packages_directories:
+      - BUILD
+      - RPMS
+      - SOURCES
+      - SPECS
+      - SRPMS
+    packages_setup_macros: true
+  roles:
+    # Stage flags and all rubymine plan facts are defaulted in the role
+    # (roles/packages/defaults/main.yml); override with -e where needed.
+    # Note: the sources stage is disabled for rubymine (prebuilt payload
+    # staged by the spec stage) — 'sources' becomes a no-op tag here.
+    - role: packages
+      tags: ["packages", "rubymine"]
