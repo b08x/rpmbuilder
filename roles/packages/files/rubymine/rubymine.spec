@@ -1,284 +1,326 @@
 # =============================================================================
-# rubymine — prebuilt JetBrains RubyMine 2026.2.4 bundle (Ruby/Rails IDE)
+# rubymine — install-time downloader for JetBrains RubyMine 2026.2.4
 # =============================================================================
 #
-# PACKAGING MODEL
-#   The JetBrains distribution archive (Source0) is consumed as a prebuilt
-#   payload: it is unpacked verbatim (upstream's own single top-level
-#   directory RubyMine-2026.2.4 — %prep does NOT re-root it) and placed whole
-#   under /opt/rubymine. This spec performs no compilation: the prep section
-#   unpacks, the install section places the tree, the check section
-#   validates the desktop entry and asserts payload invariants. The
-#   prebuilt payload is x86_64 only, hence ExclusiveArch. This is a
-#   COPR-hosted, prebuilt-bundle package; it is not destined for Fedora
-#   proper.
+# PACKAGING MODEL (reworked; the bundled model never shipped)
+#   The build-service terms prohibit uploading material licensed outside
+#   the acceptable-license list for Fedora, and the RubyMine application is
+#   proprietary software under the JetBrains Tools User Agreement. This RPM
+#   therefore carries ONLY packager-authored text files: a desktop entry, a
+#   download-and-integrate helper, and two notice texts. The official
+#   upstream archive is fetched on the end-user machine by the post
+#   scriptlet (about 1.1 GB), checksum-pinned by SHA-256 and build-pinned
+#   to build RM-262.11879.97, so the end user accepts the JetBrains Tools
+#   User Agreement directly with JetBrains and no third-party bits are
+#   stored in the build service or the repositories.
 #
-# BUNDLED RUNTIMES — INTENTIONAL VENDORING (rpmlint waiver)
-#   /opt/rubymine deliberately vendors the complete JetBrains Runtime
-#   (JBR 25 — the IDE's own Java runtime, launcher-preferred: hence NO
-#   system 'java' Requires), the JCEF/Chromium embedded browser together
-#   with its own libEGL/libGLESv2/libvulkan/vk_swiftshader set (hence NO
-#   system EGL/Vulkan Requires — the ONLY system GL soname in the verified
-#   dependency map is libGL.so.1, served by libglvnd-glx and consumed by
-#   skiko), async-profiler, JNA, pty4j, fsnotifier, restarter, and the
-#   remote-dev-server self-contained compatibility libraries. rpmlint
-#   findings caused by this bundling — shared-library provides/requires
-#   under /opt, "library-without-dependency"-style binaryinfo findings,
-#   ELF files without build IDs, vendored .so files, and rpath/runpath
-#   entries left over from the JetBrains build system (including
-#   Windows-style path fragments embedded in the launcher's runpath) —
-#   are INTENTIONAL and explicitly waived for this package. Every bundled
-#   component is inventoried in the payload's license/ tree (310 entries),
-#   preserved in place under /opt/rubymine/license/ and exposed as
-#   %license copies below.
+# COMMENT HYGIENE
+#   The target parser (rpm 4.19 of the EL10 family) expands tokens found
+#   even inside comments, and one such token previously turned a prose
+#   note into a section break that killed the EL10 parse. Every comment in
+#   this file is therefore written WITHOUT raw percentage tokens: prose
+#   refers to directives by role ("the license directive", "the ghost
+#   flag", "the post scriptlet") instead of quoting them.
+#
+# SCRIPTLETS — WHY THIS MODEL NEEDS THEM WHEN THE TRACKBOI PRECEDENT HAD NONE
+#   The transfiletriggerin refresh triggers shipped by hicolor-icon-theme
+#   and desktop-file-utils observe only files DECLARED in package file
+#   lists. This package's integration artifacts (the application tree, the
+#   launcher link, the menu icons) come into existence only after the
+#   post-install download, so no transaction trigger can ever see them.
+#   The post scriptlet performs the fetch and the best-effort cache
+#   refreshes itself; the notice texts still document that shipped-file
+#   refreshes keep working through the normal triggers.
+#
+# SCRIPTLET DESIGN DECISIONS
+#   Post, not post-trans: the helper is a file of this very package, and a
+#   post scriptlet is guaranteed to run after those files land; the fetch
+#   is per-package and repeat-safe, so waiting for the end of the whole
+#   transaction would add nothing. Keeping the fetch in the post scriptlet
+#   also attributes download failures to this package's own install step.
+#     Repeat-safety: the helper re-runs harmlessly. It skips the download
+#   entirely when the installed tree's build marker already matches the
+#   pinned build (repeated installs and upgrades must not re-fetch a
+#   gigabyte); on a mismatch it refreshes through a staging directory and a
+#   clean directory swap, keeping the previous tree aside only until the
+#   new one is in place and then removing it. A failed fetch never touches
+#   the installed tree, and no backup leftovers are kept on purpose.
+#     Failure semantics: a failed download or checksum check exits nonzero
+#   with guidance; the package remains installed but not usable until the
+#   fetch is retried by hand (the helper command as root, or a plain
+#   package reinstall through the package manager).
+#     Erase behavior: the preun scriptlet removes the downloaded tree, the
+#   launcher link and the generated icons ONLY on a true erase (its count
+#   argument equals zero). Upgrades never wipe the tree; they let the post
+#   scriptlet re-check the build marker. Wiping roughly three gigabytes of
+#   downloaded data on a true erase is intended behavior.
+#
+# GHOST OWNERSHIP
+#   The directory /opt/rubymine and the launcher command are declared with
+#   the ghost flag: owned by the package, present only after the
+#   install-time download, never verified at build time. The claim prevents
+#   other packages from owning the same paths and supports a clean erase.
+#   The generated menu icons are deliberately NOT claimed as ghosts: the
+#   raster size directory becomes known only after the PNG header of the
+#   downloaded file is read, so the preun scriptlet removes them instead.
+#
+# ELF FILTERS AND PREBUILT-GLOBALS — REVISITED, ONE GLOBAL RESTORED
+#   The strip machinery, the build-id tolerances and the automatic
+#   dependency filters of the bundled model stay out: with no ELF and no
+#   third-party content at build time there is nothing to strip, scan or
+#   filter, and no rpath or build-id finding can arise. The debug-package
+#   kill, however, IS back: the debug machinery is not dead weight for a
+#   cargo without ELF — the debug-info finder still runs over the package,
+#   produced an empty debug-source list, and the auto debug-source
+#   subpackage then failed on its empty file list, killing the binary
+#   build in all three chroots (triple-reproduced). The single proven kill
+#   global is restored below, ahead of the name and version fields; it
+#   survives regardless of cargo content. No companion globals follow, and
+#   no install-time overrides of the build-root checks exist.
+#
+# ARCH — TEXT-ONLY PACKAGE, KEPT ARCH-SPECIFIC ON PURPOSE
+#   The RPM cargo is plain text, but the only deliverable it can install is
+#   an x86-64 application. Keeping the x86-64 arch tag (instead of a
+#   architecture-neutral flavor) makes the repo mirror it as an x86-64
+#   artifact only and lets the package manager refuse installs on other
+#   architectures, where the download would be useless. The known side
+#   effect — a lint warning about an arch-specific package shipping no
+#   binaries — is waived by exactly this rationale.
 #
 # LICENSE PRESENTATION
-#   The IDE payload itself is distributed under the JetBrains Tools User
-#   Agreement (a proprietary EULA) for which no SPDX identifier exists.
-#   Per the packaging-guidelines treatment of non-FOSS payloads the License
-#   tag is the conventional 'Proprietary'; rpm's SPDX-enforcement of that
-#   nonexistent identifier is therefore disabled for this spec
-#   (%_validate_license 0). The bundled JBR is
-#   GPL-2.0-with-Classpath-exception-2.0 under its own accompanying
-#   OpenJDK-derived terms, inventoried with all other bundled components
-#   in the payload's license/ tree (third-party-libraries.html/.json plus
-#   per-component license files), which %license preserves.
+#   The License tag describes the cargo of THIS RPM: the desktop entry, the
+#   helper script and the notice texts are packager-authored and carry the
+#   MIT license, a valid SPDX identifier (so the license validation
+#   override of the bundled model is gone). The effective deliverable — the
+#   downloaded IDE — remains proprietary under the JetBrains Tools User
+#   Agreement, accepted by the user with JetBrains by completing the
+#   download; both facts travel in the license notice, the README text and
+#   the package description. RubyMine is free for non-commercial use under
+#   the published JetBrains terms.
 #
-# PRIVILEGED HELPERS — NONE SHIPPED, NONE EXPECTED
-#   A JetBrains IDE bundle ships no setuid/setgid binaries (nothing in the
-#   IDE needs elevated helpers; JCEF sandboxing, where exercised, relies on
-#   unprivileged user namespaces, default-enabled on all three target
-#   kernels). Rather than asserting this in prose only, %check fails the
-#   build if any payload file is setuid/setgid, so the claim cannot
-#   silently rot if upstream changes its layout.
+# SOURCES
+#   Every source is a packager-authored file staged flat beside this spec:
+#   the workspace sync pushes every regular file of this directory into the
+#   sources directory of the builder, so the basenames must match the
+#   staged filenames exactly. Packager-authored sources carry no upstream
+#   URL by nature; any lint finding of that source class is waived here.
 #
-# ICONS
-#   The payload carries bin/rubymine.svg (vector) and bin/rubymine.png
-#   (raster). The SVG installs at hicolor/scalable/apps/; the PNG installs
-#   at the hicolor slot matching its actual IHDR dimensions, which
-#   %install reads from the PNG header itself (upstream does not document
-#   the raster size and hicolor requires the size-exact directory).
-#   Generating additional raster sizes would need ImageMagick/librsvg
-#   BuildRequires outside the verified dependency map, so it is avoided;
-#   icon themes scale from these two entries to every other size.
-#
-# SCRIPTLETS — NONE ON PURPOSE
-#   Icon-cache and desktop-database refreshes are handled by the
-#   transfiletriggerin triggers already shipped by hicolor-icon-theme and
-#   desktop-file-utils on all three targets (Fedora 44, AlmaLinux 10,
-#   Rocky Linux 10). No per-package scriptlets.
+# LINT WAIVER AND FIX SUMMARY (binary-level findings, each settled)
+#   Fixed structurally inside this file:
+#   - summary repeating the package name: the summary was reworded so it
+#     no longer carries the product token; the plan mirror needs the new
+#     wording updated out-of-band by the pipeline owner.
+#   - ghost entries recorded with zero permissions, plus the launcher
+#     counted as a non-executable file in the bin directory: both ghost
+#     lines now carry an explicit attr directive with mode 0755, owner
+#     root, group root. Attrs on ghosts are valid: they only annotate the
+#     recorded package metadata for paths that materialize post-install.
+#     The real on-disk link is created by the scriptlet, whose own
+#     semantics govern what actually lands on disk, so the attr route is
+#     both accepted and honest for a symlink ghost; it was chosen over a
+#     waiver because it removes both warnings outright without lying
+#     about runtime state.
+#   Waived with rationale (deliberate design, nothing to fix):
+#   - explicit library dependencies (about two dozen): the runtime
+#     dependency map is stated verbatim on purpose — there is no ELF in
+#     the cargo to auto-derive from, and the trackboi precedent waived the
+#     same class.
+#   - the ghost directory under /opt: intentional claim of the downloader
+#     integration path (see GHOST OWNERSHIP above).
+#   - no manual page for the fetch helper: it is an internal helper; the
+#     README document ships as documentation and describes its usage.
+#   - desktop entry without a matching packaged binary: the entry's
+#     program target is deliberately a post-install ghost, so the
+#     validation tool finds no shipped file at build time — by design.
+#   - a dangerous remove command in the preun scriptlet: the erase-only
+#     removal of the downloaded tree is documented, intended behavior.
+#   - arch-specific package without binaries, packager sources without
+#     URL: inherent to the downloader model (covered above).
+#   - a spell-check finding on the notice texts would be dictionary noise
+#     about technical terms (checksum, build ids, package manager
+#     subcommands); the description itself was reworded to plain
+#     dictionary words.
 # =============================================================================
 
-# --- prebuilt-bundle mechanics: no debuginfo, no strip, tolerate missing IDs
+# --- debug machinery kill (restored): nils the debug package set so the
+#     debug-info finder and its debug subpackages are skipped entirely —
+#     see the header paragraph for the triple-reproduced empty-list
+#     failure this prevents. This global survives regardless of cargo
+#     content and is the only restored bundled-model global.
 %global debug_package %{nil}
-%global _missing_build_ids_terminate_build 0
-%global _build_id_links none
-%global __strip /bin/true
-
-# --- the bundle is self-contained: do not derive Requires/Provides from ELF
-#     scanning under /opt/rubymine. Runtime deps are the explicit verified
-#     list below (dep map, Phase 2); bundled .so files must not surface as
-#     package capabilities or pull auto-generated dependencies.
-#     (Literal paths: %{name} is not yet defined where %global evaluates.)
-%global __requires_exclude_from ^/opt/rubymine/.*$
-%global __provides_exclude_from ^/opt/rubymine/.*$
-
-# --- 'Proprietary' (JetBrains Tools User Agreement) has no SPDX id; see
-#     LICENSE PRESENTATION above.
-%global _validate_license 0
 
 Name:           rubymine
 Version:        2026.2.4
 Release:        1%{?dist}
-Summary:        Intelligent Ruby and Rails IDE by JetBrains
+Summary:        Installer for the JetBrains IDE for Ruby and Rails
 
-License:        Proprietary
+License:        MIT
 URL:            https://www.jetbrains.com/ruby/
-# Upstream release archive; the URL basename (RubyMine-2026.2.4.tar.gz)
-# already matches the staged file exactly, so NO local-name fragment
-# (#/...) is used — fragments are only for URLs whose rendered basename
-# differs from the staged local file (cf. the trackboi 'Bad file' Source0
-# defect).
-Source0:        https://download.jetbrains.com/ruby/RubyMine-%{version}.tar.gz
-# Packager-authored desktop entry (staged beside the spec: the packages
-# role syncs every regular file under files/rubymine/ flat into
-# ~/rpmbuild/SOURCES on the builder).
-Source1:        %{name}.desktop
+# Packager-authored desktop entry.
+Source0:        %{name}.desktop
+# Packager-authored download-and-integrate helper (installed as a bin
+# command; doubles as the user-facing recovery path).
+Source1:        %{name}-fetch
+# Packager-authored license and legal notice (MIT cargo plus the
+# download-terms statement).
+Source2:        LICENSE-%{name}
+# Packager-authored user note describing the downloader model.
+Source3:        README-%{name}
 
 ExclusiveArch:  x86_64
 
 BuildRequires:  desktop-file-utils
 
-# --- runtime: verified dependency map (Phase 2) — readelf DT_NEEDED on the
-#     bundled ELF files plus strings for dlopen-only loads; package names
-#     resolve identically in Fedora 44, AlmaLinux 10 and Rocky Linux 10.
-#     Plain names (no %{?_isa}) deliberately, matching the trackboi
-#     precedent: the payload is ExclusiveArch, and the Phase 2 map is
-#     stated name-identical across all three target families.
+# --- downloader tooling: the post scriptlet fetches, verifies and unpacks
+#     on the target machine.
+Requires:       curl, tar, gzip
+
+# --- runtime readiness for the downloaded application: the verified Phase
+#     2 dependency map, carried over unchanged (DT_NEEDED evidence on the
+#     upstream ELF files plus strings evidence for late-binding loads).
+#     Package names resolve identically in Fedora 44, AlmaLinux 10 and
+#     Rocky Linux 10; plain names deliberately, matching the trackboi
+#     precedent — the resulting explicit-library lint class is waived in
+#     the header.
 #
-# AWT/JCEF X11 toolkit stack (libX11.so.6, libXext.so.6, libXi.so.6,
-# libXrender.so.1, libXtst.so.6, libXrandr.so.2, libXfixes.so.3,
-# libXdamage.so.1, libXcomposite.so.1, libXinerama.so.1).
+#     AWT and JCEF X11 toolkit stack.
 Requires:       libX11, libXext, libXi, libXrender, libXtst, libXrandr
 Requires:       libXfixes, libXdamage, libXcomposite, libXinerama
-# JBR font discovery + skiko text (libfontconfig.so.1, libfreetype.so.6);
-# CEF NEEDED + Java printing (libcups.so.2); libjsound + libcef audio
-# (libasound.so.2).
+#     JBR font discovery and skiko text; the printing and audio stacks.
 Requires:       freetype, fontconfig
 Requires:       cups-libs
 Requires:       alsa-lib
-# skiko surface creation: the ONLY system GL soname in the map is
-# libGL.so.1 — owned by libglvnd-glx, NOT mesa-libGL.
+#     The only system GL soname in the map is owned by libglvnd-glx, not
+#     by the mesa flavor.
 Requires:       libglvnd-glx
-# CEF GBM allocation (libgbm.so.1), device discovery (libudev.so.1 via
-# systemd-libs), launcher message-bus client (libdbus-1.so.3).
+#     CEF GBM allocation, device discovery and the message bus client.
 Requires:       mesa-libgbm, systemd-libs, dbus-libs
-# CEF GLib/GObject/GIO, ATK/AT-SPI accessibility bridge (atk-bridge,
-# libatspi.so.0) and the cairo/pango text stack.
+#     CEF GObject stack, accessibility bridge and the text stack.
 Requires:       glib2, atk, at-spi2-atk, at-spi2-core, cairo, pango
-# CEF expat + NSS crypto (libnspr4.so, libnss3.so, libnssutil3.so);
-# zlib-ng-compat provides libz.so.1 on BOTH Fedora 44 and EL10 — plain
-# 'zlib' must NOT be used.
+#     CEF expat and NSS crypto; the ng-compat flavor provides libz on
+#     BOTH families — the plain zlib name must not be used.
 Requires:       expat, nspr, nss, nss-util, zlib-ng-compat
-# AWT Wayland backend (awt.toolkit.name=auto):
-# libwayland-client.so.0, libwayland-cursor.so.0; XKB keymap
-# (libxkbcommon.so.0); CEF's xcb transport (libxcb.so.1).
+#     AWT Wayland backend, XKB keymap and the xcb transport.
 Requires:       libwayland-client, libwayland-cursor, libxkbcommon, libxcb
-# launcher + skiko C++ runtime (libstdc++.so.6, libgcc_s.so.1).
+#     C++ runtime used by the launcher and skiko.
 Requires:       libstdc++, libgcc
-# desktop icon installation target.
+#     The icon theme that owns the directories the generated icons land
+#     in after the download.
 Requires:       hicolor-icon-theme
 
-# Bundled on purpose — must NOT become Requires: the whole JBR 25 runtime
-# (the launcher uses the bundled JBR first), JCEF's own
-# libEGL/libGLESv2/libvulkan/vk_swiftshader (no system EGL or Vulkan
-# dependency exists; skiko is the sole system-GL consumer via libGL.so.1
-# above), async-profiler, JNA, pty4j, fsnotifier, restarter, and the
-# remote-dev-server self-contained compatibility libraries. See the
-# header vendoring waiver.
+# Note on the runtime bundled INSIDE the downloaded application: the
+# upstream archive ships its own JetBrains Runtime (JBR) and its own JCEF
+# browser set (including its own EGL and Vulkan-compatible libraries), so
+# no system java and no system EGL or Vulkan packages are needed; the only
+# system GL soname in play is served by libglvnd-glx above. That bundling
+# is upstream's own layout — this RPM itself bundles nothing.
 
-# --- soft dependencies: features degrade gracefully when absent.
-# gtk3: AWT GTK look-and-feel (dlopen-only; unused on pure Wayland).
-# git: the bundled VCS plugins shell out to system git.
-# zenity + libnotify: launcher error-dialog / notification fallbacks.
-# dbus: session bus for the launcher's desktop integration.
-Recommends:      gtk3, git, zenity, libnotify, dbus
+# --- soft dependencies: features degrade gracefully when absent (the GTK
+#     look and feel binds late, the VCS plugins shell out to git, the
+#     launcher falls back to zenity and libnotify notices, the desktop
+#     integration prefers a session bus).
+Recommends:     gtk3, git, zenity, libnotify, dbus
 
 %description
-RubyMine is JetBrains' intelligent IDE for Ruby and Rails: full-stack
-editing, debugging, testing and refactoring for Ruby, Rails and the
-surrounding web toolchain.
+RubyMine is the JetBrains IDE for Ruby and Rails development. This package
+does not carry RubyMine itself: it is an installer that downloads the
+official RubyMine 2026.2.4 archive (build RM-262.11879.97, about 1.1 GB)
+from JetBrains at install time, checks it against a pinned SHA-256
+checksum, unpacks it under /opt/rubymine and wires up the desktop entry,
+the menu icons and the rubymine command. Completing the download means the
+end user accepts the JetBrains Tools User Agreement directly with
+JetBrains; RubyMine remains proprietary software.
 
-This package ships the official prebuilt JetBrains bundle under
-/opt/rubymine. Per the standard JetBrains distribution model, the bundle
-intentionally vendors its runtime internals — the JetBrains Runtime
-(JBR 25) and the JCEF/Chromium embedded browser among them — inside that
-tree; the complete third-party license inventory is preserved in the
-payload's license/ directory (310 entries). This is a COPR-hosted
-prebuilt-bundle package, not destined for Fedora proper.
+If the download fails, the package stays installed but the IDE is not
+usable until the fetch is tried again: run the rubymine-fetch command as
+root, or ask the package manager to install this package again. A
+matching build already present on the machine skips the download on
+upgrades and repeated installs. Erasing the package removes the downloaded
+tree as well.
 
 %prep
-# NOTE: -q is not accepted by this rpm's autosetup macro; verbose is fine.
-# -n names upstream's own single top-level directory (the archive does not
-# use the default %{name}-%{version} layout); the tree is NOT re-rooted.
-%autosetup -n RubyMine-%{version}
+# No payload source exists: stage the packager-authored inputs into the
+# build directory so the doc and license directives below can pick them
+# up by their relative names.
+%setup -T -c
+cp -p %{SOURCE0} %{SOURCE1} %{SOURCE2} %{SOURCE3} .
 
 %build
-# Nothing to build: the JetBrains bundle is a prebuilt payload (Source0).
-# Prep and install unpack and place it; no compilation happens in the
-# chroot. An empty-but-commented build section is intentional — see header.
+# Nothing to compile. The integrated application is downloaded at install
+# time on the target machine; the build chroot never sees it.
 
 %install
-PAYLOAD=%{_builddir}/RubyMine-%{version}
-
-# --- prebuilt bundle tree under /opt/rubymine
-install -d %{buildroot}/opt/%{name}
-cp -a "$PAYLOAD"/. %{buildroot}/opt/%{name}/
-
-# --- /usr/bin/rubymine -> the bundled launcher (bin/rubymine, ELF; the
-#     legacy bin/rubymine.sh wrapper ships alongside it in the same tree).
-install -d %{buildroot}%{_bindir}
-ln -s /opt/%{name}/bin/%{name} %{buildroot}%{_bindir}/%{name}
-
-# --- desktop entry (Source1, packager-authored)
-install -D -m 0644 %{SOURCE1} \
+rm -rf %{buildroot}
+# Downloader helper, installed as a bin command. It is both the install
+# step and the user-facing recovery path.
+install -D -m 0755 %{SOURCE1} %{buildroot}%{_bindir}/%{name}-fetch
+# Desktop entry.
+install -D -m 0644 %{SOURCE0} \
     %{buildroot}%{_datadir}/applications/%{name}.desktop
 
-# --- icons: vector from the payload at scalable/; raster at the hicolor
-#     slot matching its true IHDR dimensions (PNG bytes 16..23 hold the
-#     big-endian width/height — read here rather than assumed, because
-#     upstream does not document the raster size and hicolor requires
-#     the size-exact directory).
-install -D -m 0644 "$PAYLOAD"/bin/%{name}.svg \
-    "%{buildroot}%{_datadir}/icons/hicolor/scalable/apps/%{name}.svg"
-set -- $(od -An -tu1 -j16 -N8 "$PAYLOAD"/bin/%{name}.png)
-PNGW=$(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 ))
-PNGH=$(( ($5 << 24) + ($6 << 16) + ($7 << 8) + $8 ))
-if [ "$PNGW" -ne "$PNGH" ]; then
-    echo "bin/%{name}.png is ${PNGW}x${PNGH}: not square" >&2
+%post
+%{_bindir}/%{name}-fetch || {
+    echo 'rubymine: the RubyMine download or setup did not complete.' >&2
+    echo 'rubymine: the package is installed but not usable yet;' >&2
+    echo 'rubymine: run rubymine-fetch as root, or ask the package manager to install this package again.' >&2
     exit 1
+}
+
+%preun
+# True erase only (the scriptlet count argument equals zero): upgrades
+# keep the downloaded tree and the generated integration files.
+if [ "$1" -eq 0 ]; then
+    rm -f  %{_bindir}/%{name}
+    rm -rf /opt/%{name} /opt/%{name}.new /opt/%{name}.old
+    rm -f  %{_datadir}/icons/hicolor/*/apps/%{name}.png \
+           %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
+    %{_bindir}/update-desktop-database %{_datadir}/applications >/dev/null 2>&1 || :
+    gtk-update-icon-cache -q -f -t %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
 fi
-case " 16 22 24 32 36 40 48 64 72 96 128 192 256 512 " in
-    *" $PNGW "*)
-        ;;
-    *)
-        echo "bin/%{name}.png is ${PNGW}x${PNGH}: not a standard hicolor size" >&2
-        exit 1
-        ;;
-esac
-install -D -m 0644 "$PAYLOAD"/bin/%{name}.png \
-    "%{buildroot}%{_datadir}/icons/hicolor/${PNGW}x${PNGH}/apps/%{name}.png"
 
 %check
-# Static validations only — no GUI is launched inside mock.
+# No application content exists at build time; these are static
+# validations of the packager-authored cargo only.
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
-# The $PATH entry must point at the bundled launcher, which must exist and
-# be executable, with its .sh wrapper alongside it.
-test "$(readlink %{buildroot}%{_bindir}/%{name})" = /opt/%{name}/bin/%{name}
-test -x "%{buildroot}/opt/%{name}/bin/%{name}"
-test -f "%{buildroot}/opt/%{name}/bin/%{name}.sh"
-# The bundled JBR 25 runtime must be present (this is why no system
-# 'java' dependency exists).
-test -d "%{buildroot}/opt/%{name}/jbr"
-# Privileged-helper assertion (see header): no setuid/setgid payload files.
-if test -n "$(find %{buildroot}/opt/%{name} -type f -perm /6000 -print -quit)"; then
-    find %{buildroot}/opt/%{name} -type f -perm /6000 -print
-    echo 'setuid/setgid file found in the RubyMine payload' >&2
-    exit 1
-fi
+sh -n %{buildroot}%{_bindir}/%{name}-fetch
+# The download constants inside the helper must stay pinned and in sync
+# with this spec's stated version and build (grep targets are quoted
+# constants, all of them deliberate).
+grep -q "https://download.jetbrains.com/ruby/RubyMine-2026.2.4.tar.gz" \
+    %{buildroot}%{_bindir}/%{name}-fetch
+grep -q "664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a" \
+    %{buildroot}%{_bindir}/%{name}-fetch
+grep -q "RM-262.11879.97" %{buildroot}%{_bindir}/%{name}-fetch
+# The desktop constants must line up with the launcher and icon names.
+grep -q "^Icon=rubymine$" %{buildroot}%{_datadir}/applications/%{name}.desktop
+grep -q "^StartupWMClass=jetbrains-rubymine$" \
+    %{buildroot}%{_datadir}/applications/%{name}.desktop
+grep -q "^Exec=rubymine" %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %files
-# %license copies of the third-party inventory (from the payload tree in
-# the build dir); the complete 310-entry per-component license tree also
-# ships in place under /opt/rubymine/license/ via the recursive entry
-# below.
-%license license/third-party-libraries.html
-%license license/third-party-libraries.json
-%{_bindir}/%{name}
+%license LICENSE-%{name}
+%doc README-%{name}
+%{_bindir}/%{name}-fetch
 %{_datadir}/applications/%{name}.desktop
-%{_datadir}/icons/hicolor/*/apps/%{name}.png
-%{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
-# Intentional file-in-opt for a prebuilt third-party bundle (COPR-hosted
-# package; Fedora proper discourages /opt). The recursive entry owns
-# /opt/rubymine and every directory below it; /opt itself is owned by the
-# filesystem package, %{_datadir}/applications and the hicolor size
-# directories by their respective owner packages, so no other directory
-# ownership is asserted here (no orphan dirs, no double-owned dirs).
-/opt/%{name}
+# Created on the target machine at install time and claimed here so the
+# paths stay owned and a true erase cleans them up. The attr directives
+# annotate the recorded metadata (mode 0755, root:root) so ghost entries
+# are not recorded with zero permissions and the bin-path ghost counts
+# as executable; the scriptlet's own creation governs the real files.
+%attr(0755,root,root) %ghost %{_bindir}/%{name}
+%attr(0755,root,root) %ghost /opt/%{name}
 
 %changelog
 * Wed Nov 04 2026 b08x <b08x@b08x.local> - 2026.2.4-1
-- Initial packaging of the prebuilt JetBrains bundle: RubyMine 2026.2.4
-  (build RM-262.11879.97)
-- Installs the upstream archive verbatim under /opt/rubymine (x86_64
-  only); /usr/bin/rubymine symlinks to the bundled ELF launcher
-- Packager-authored desktop entry (Source1) with
-  StartupWMClass=jetbrains-rubymine per upstream product-info.json
-- Icons: payload SVG at hicolor/scalable plus the payload raster PNG at
-  its IHDR-matched hicolor slot; icon-cache and desktop-database
-  refreshes handled by the transfiletriggerin triggers in
-  hicolor-icon-theme / desktop-file-utils (no scriptlets)
-- Requires set is the Phase 2 verified dependency map: libglvnd-glx (not
-  mesa-libGL) serves the sole system GL soname; zlib-ng-compat (not plain
-  zlib) provides libz.so.1 on all three target distros; JBR 25 and JCEF
-  internals are deliberately bundled under /opt/rubymine
+- Initial packaging: install-time downloader for JetBrains RubyMine
+  2026.2.4 (build RM-262.11879.97)
+- The RPM ships packager-authored files only (desktop entry, downloader
+  helper, notice texts); the official archive is fetched on the end-user
+  machine and SHA-256 checksum-pinned, so the user accepts the JetBrains
+  Tools User Agreement directly with JetBrains and no proprietary bits
+  live in the build service
+- Installs the unpacked tree under /opt/rubymine, the launcher link on
+  the PATH, and menu icons generated from the downloaded content
+- A matching build skips the download on upgrades and repeated installs;
+  a failed fetch can be retried with the rubymine-fetch command; a true
+  erase (and only an erase) removes the downloaded tree

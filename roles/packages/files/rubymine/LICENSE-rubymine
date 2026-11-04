@@ -1,0 +1,48 @@
+License and legal notice for the rubymine RPM
+=============================================
+
+PART 1 -- What this RPM contains, and under which license
+    The files authored for this RPM (the desktop entry, the download
+    helper script, this notice and the README) are packager-authored and
+    provided under the MIT License in Part 3. They contain no JetBrains
+    code and no third-party content.
+
+PART 2 -- What this RPM downloads, and on whose terms
+    This RPM is an installer, not a distribution of RubyMine. At install
+    time it downloads the official JetBrains RubyMine 2026.2.4 archive
+    from:
+
+        https://download.jetbrains.com/ruby/RubyMine-2026.2.4.tar.gz
+
+    and verifies it against the SHA-256 checksum:
+
+        664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a
+
+    By completing the download, the end user accepts the JetBrains Tools
+    User Agreement directly with JetBrains. RubyMine is proprietary
+    software; it is free for non-commercial use under the published
+    JetBrains terms (see https://www.jetbrains.com/legal/).
+
+PART 3 -- MIT License
+
+    Copyright (c) 2026 b08x (packager of the rubymine RPM)
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+    LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+    ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+    CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.

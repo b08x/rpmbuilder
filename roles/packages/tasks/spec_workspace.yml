@@ -8,7 +8,10 @@
 # synced: the .spec goes to SPECS, every other regular file (support files
 # staged beside the spec — e.g. trackboi.desktop and THIRD-PARTY-LICENSES —
 # plus everything under sources/) goes to SOURCES, so every SourceN the spec
-# references is present in the builder tree. The .rpmmacros template is reused
+# references is present in the builder tree. MINUS any basename listed in
+# rpm_pipeline__staging_exclusions: reference-only artifacts kept in the
+# workspace (e.g. a retired bundled-payload tarball) are excluded from the
+# find and therefore never pushed to the builder. The .rpmmacros template is reused
 # from the packages role (same file as rpmbuild.yml deploys, backup: true per
 # repo convention). This stage arranges directories and files only — the spec
 # file itself is authored in Phase 4 (rpm-spec-author) and may legitimately
@@ -50,11 +53,12 @@
   delegate_to: localhost
   become: false
 
-- name: Find trackboi package files on the controller
+- name: Find package files on the controller (staging exclusions honored)
   ansible.builtin.find:
     paths: "{{ rpm_pipeline__package_files_dir }}"
     recurse: true
     file_type: file
+    excludes: "{{ rpm_pipeline__staging_exclusions | default([]) }}" # glob basenames that must NOT reach the builder (reference-only artifacts)
   register: __rpm_pipeline__pkg_files
   when:
     - __rpm_pipeline__pkg_dir_stat.stat.exists

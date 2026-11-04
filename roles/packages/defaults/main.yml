@@ -14,6 +14,12 @@ packages_directories: "{{ builder_directories | default(['BUILD', 'RPMS', 'SOURC
 # Pipeline defaults — merged from the former pipeline role.
 # RubyMine 2026.2.4-1%{?dist} pipeline facts.
 #
+# PACKAGING MODEL: INSTALL-TIME DOWNLOADER (reworked from the bundled-payload
+# model per the user's licensing-audit gate decision). The RPM carries
+# packager-authored text files only (zero vendor bits — COPR's upload terms
+# bar proprietary material); the official archive is downloaded on the
+# END-USER machine at install time, pinned by the download-pin constants.
+#
 # These defaults mirror the plan facts recorded verbatim in
 # defaults/rubymine.yml — keep the two files in sync.
 # Variable family follows the repo's double-underscore grouping pattern
@@ -28,15 +34,12 @@ packages_directories: "{{ builder_directories | default(['BUILD', 'RPMS', 'SOURC
 rpm_pipeline__package_name: rubymine
 rpm_pipeline__version: "2026.2.4"
 rpm_pipeline__release: "1%{?dist}"
-rpm_pipeline__arch: x86_64 # ships ELF under /opt/rubymine — NOT noarch
-rpm_pipeline__summary: "JetBrains RubyMine IDE — intelligent Ruby and Rails IDE (prebuilt bundled distribution)"
-rpm_pipeline__license: >-
-  Proprietary (JetBrains Tools User Agreement); bundled JBR 25 runtime is
-  OpenJDK GPL-2.0-with-Classpath-exception-2.0 (310-entry third-party
-  license inventory under license/)
+rpm_pipeline__arch: x86_64 # ExclusiveArch x86_64 kept deliberately (install guard) — NOT noarch
+rpm_pipeline__summary: "Installer for the JetBrains IDE for Ruby and Rails"
+rpm_pipeline__license: MIT # SPDX; the downloaded IDE stays proprietary (JetBrains Tools User Agreement), accepted by the end user at fetch time
 
 rpm_pipeline__upstream_url: https://www.jetbrains.com/ruby/
-rpm_pipeline__build_number: RM-262.11879.97 # JetBrains product build id — NO git upstream (no git_tag)
+rpm_pipeline__build_number: RM-262.11879.97 # download-pin build marker — NO git upstream
 
 # --- Confirmed packaging set: rubymine ONLY — zero missing deps ---
 rpm_pipeline__packaging_set:
@@ -84,11 +87,10 @@ rpm_pipeline__publish_source_map:
   epel-10-x86_64: "{{ rpm_pipeline__epel_srpm_source }}"
 
 # --- Stage gating ---
-# Sources stage DISABLED for rubymine: the sources.yml stage is shaped around
-# a git checkout + builder-side payload build (trackboi flow). RubyMine has
-# no git upstream and no compilation — the prebuilt upstream tarball IS the
-# payload and already sits at roles/packages/files/rubymine/; the spec stage's
-# recursive SOURCES sync stages it into ~/rpmbuild/SOURCES on the builder.
+# Sources stage DISABLED: no git upstream, no payload Source, no compilation
+# — the download happens on the END-USER machine at install time, not in the
+# pipeline. The spec stage stages the packager-authored Sources (four small
+# text files) flat into ~/rpmbuild/SOURCES on the builder.
 rpm_pipeline__stage_sources: false
 rpm_pipeline__stage_spec: true
 rpm_pipeline__stage_build: true
@@ -99,20 +101,34 @@ rpm_pipeline__stage_publish: true
 
 # --- Strategy (consumed by the build-stage artifacts manifest template) ---
 rpm_pipeline__strategy: >-
-  prebuilt JetBrains bundle — no compilation (payload is the upstream
-  Source0 tarball; prep unpacks, install places the tree under /opt/rubymine)
+  install-time downloader — packager text files only; the post scriptlet
+  fetches the SHA-256-pinned official archive from JetBrains on the
+  end-user machine and unpacks it under /opt/rubymine
 
-# --- Source0 — the prebuilt upstream bundle tarball (payload IS Source0) ---
-# Verified in-workspace at plan time:
-# roles/packages/files/rubymine/{{ rpm_pipeline__source0_name }}
-rpm_pipeline__source0_url: "https://download.jetbrains.com/ruby/RubyMine-{{ rpm_pipeline__version }}.tar.gz"
-rpm_pipeline__source0_name: "RubyMine-{{ rpm_pipeline__version }}.tar.gz"
-rpm_pipeline__source0_size: 1093000047 # bytes (1,093,000,047 B)
-rpm_pipeline__source0_sha256: "664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a"
-rpm_pipeline__source0_root_dir: "RubyMine-{{ rpm_pipeline__version }}" # single top-level dir inside the tarball — %prep must not re-root it
+# --- Download pin — the official upstream archive fetched on the END-USER
+# machine at install time by rubymine-fetch (post scriptlet). NOT an RPM
+# Source: never staged to the builder, never uploaded (COPR upload terms bar
+# proprietary material, so the RPM carries zero vendor bits). The spec's
+# %check consistency-greps these constants in the helper.
+rpm_pipeline__download_pin_url: "https://download.jetbrains.com/ruby/RubyMine-{{ rpm_pipeline__version }}.tar.gz"
+rpm_pipeline__download_pin_sha256: "664f742cfd301a055c3bbc4ffc7de22ef132ddf559259ba8171d929fdc460f4a"
+rpm_pipeline__download_pin_size: 1093000047 # bytes (1,093,000,047 B, about 1.1 GB on the end-user machine)
+rpm_pipeline__download_pin_root_dir: "RubyMine-{{ rpm_pipeline__version }}" # single top-level dir inside the archive
 
-# Per-task timeouts (seconds). Clean-chroot bootstrap + build of a 1.09 GB
-# payload can be slow.
+# --- Spec-stage staging exclusions ---
+# Glob basenames under roles/packages/files/<pkg>/ that are NEVER synced to
+# the builder's SOURCES (fed to the find task's excludes; '| default([])'
+# keeps other releases unaffected). The retired bundled-payload tarball stays
+# in the package dir as REFERENCE ONLY (gitignored, checksum provenance) —
+# under the downloader model pushing it to the builder would be a pointless
+# 1.09 GB transfer. The packager-authored Sources are small text files and
+# are always staged.
+rpm_pipeline__staging_exclusions:
+  - "RubyMine-{{ rpm_pipeline__version }}.tar.gz"
+
+# Per-task timeouts (seconds). Kept generous; the payload-size dimension
+# collapsed with the model switch — the SRPM/RPM are a few KB of packager
+# text (no large transfers, no compression risk).
 rpm_pipeline__mock_build_timeout: 7200
 
 # --- Paths — controller (workspace) side ---
@@ -126,7 +142,7 @@ rpm_pipeline__mock_build_script: "{{ rpm_pipeline__workspace_dir }}/scripts/mock
 rpm_pipeline__workdir: "{{ ansible_env.HOME }}/rpmbuild-pipeline/{{ rpm_pipeline__package_name }}"
 rpm_pipeline__results_dir: "{{ rpm_pipeline__workdir }}/results"
 
-# Payload + spec land in the builder's rpmbuild tree owned by the packages
-# role convention. packages_* vars are set at the playbook level.
+# Packager Sources + spec land in the builder's rpmbuild tree owned by the
+# packages role convention. packages_* vars are set at the playbook level.
 rpm_pipeline__builder_spec_path: "{{ packages_build_dir }}/SPECS/{{ rpm_pipeline__package_name }}.spec"
 rpm_pipeline__builder_sources_dir: "{{ packages_build_dir }}/SOURCES"

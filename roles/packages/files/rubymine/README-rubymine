@@ -1,0 +1,39 @@
+rubymine RPM -- the install-time downloader package
+===================================================
+
+This package does not contain JetBrains RubyMine. Every file inside this
+RPM is packager-authored (MIT-licensed; see the installed license notice).
+At install time, a helper downloads the official RubyMine 2026.2.4
+archive (build RM-262.11879.97, about 1.1 GB) from JetBrains, checks it
+against the pinned SHA-256 checksum, unpacks it under /opt/rubymine, and
+installs the menu icons and the rubymine launcher command.
+
+By completing the download you accept the JetBrains Tools User Agreement
+directly with JetBrains. RubyMine is proprietary software; it is free
+for non-commercial use under the published JetBrains terms.
+
+
+If the download or the checksum check fails
+    The package stays installed, but the IDE is not usable yet. Retry as
+    root with the same helper the install step uses:
+
+        rubymine-fetch
+
+    or ask the package manager to run the install step again:
+
+        dnf reinstall rubymine
+
+Upgrades and repeated installs
+    The download is skipped whenever the installed tree already matches
+    the pinned build (the marker is the build.txt file under
+    /opt/rubymine). Refreshing to a different build works through a
+    staging directory and a clean swap, so a failed fetch never damages
+    the installed tree.
+
+Erasing the package
+    Removing the package also removes the downloaded tree, the launcher
+    link and the generated icons. An upgrade never does.
+
+License of this package's own files
+    MIT. The downloaded application is governed by the JetBrains Tools
+    User Agreement.
