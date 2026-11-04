@@ -1,4 +1,4 @@
-include('almalinux-{{ ansible_distribution_major_version }}-{{ target_arch }}')
+include('almalinux-{{ ansible_distribution_major_version }}-{{ target_arch }}.cfg')
 
 config_opts['root'] = 'almalinux+epel-{{ ansible_distribution_major_version }}-{{ target_arch }}'
 config_opts['description'] = 'AlmaLinux {{ ansible_distribution_major_version }} + EPEL'
@@ -7,7 +7,7 @@ config_opts['description'] = 'AlmaLinux {{ ansible_distribution_major_version }}
 config_opts['dnf.conf'] += """
 [epel]
 name=AlmaLinux $releasever - EPEL
-baseurl=https://dl.fedoraproject.org/pub/epel/el$releasever/BaseOS/$basearch/
+baseurl=https://dl.fedoraproject.org/pub/epel/$releasever/Everything/$basearch/
 enabled=1
 gpgcheck=1
 gpgkey=file:///usr/share/distribution-gpg-keys/epel/RPM-GPG-KEY-EPEL-$releasever

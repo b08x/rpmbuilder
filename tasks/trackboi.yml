@@ -40,12 +40,25 @@ targets:
     - almalinux+epel-10-x86_64
     - rocky+epel-10-x86_64
   copr:
-    project: b08x/trackboi # does not exist yet; created at the publish stage
-    chroots: # COPR has no per-clone alma/rocky chroots; the EL10 chroot is 'epel-10-x86_64'
+    project: "syncopated" # bare CLI name — copr-cli resolves the username from its config; fully-qualified project is b08x/syncopated (repo results: https://download.copr.fedorainfracloud.org/results/b08x/syncopated/). EXISTING (verified via copr-cli get) — publication stage must SKIP creation; copr-cli create on an existing project errors
+    chroots: # this release targets ONLY these two project chroots
       - fedora-44-x86_64
+      - epel-10-x86_64 # COPR has no per-clone alma/rocky chroots; the EL10 chroot is 'epel-10-x86_64'
+    project_chroots: # chroots currently present in b08x/syncopated (facts via copr-cli get)
+      - fedora-43-x86_64
+      - fedora-44-x86_64
+      - fedora-45-x86_64
+      - epel-9-x86_64
       - epel-10-x86_64
-    # Both EL10 mock builds satisfy epel-10-x86_64; the SRPM is submitted once
-    # (default source chroot below, override via rpm_pipeline__epel_srpm_source):
+    exclude_chroots: # project chroots NOT targeted by this release
+      - fedora-43-x86_64
+      - fedora-45-x86_64
+      - epel-9-x86_64
+    # Cross-family SRPM integrity: each submission additionally excludes the
+    # other family so a submission builds ONLY its own target chroot —
+    # the fedora-44 SRPM also excludes epel-10-x86_64; the .el10 SRPM (from
+    # almalinux+epel-10-x86_64) also excludes fedora-43/44/45. The publish
+    # stage derives both exclusion sets from project_chroots minus the target.
     epel_srpm_source: almalinux+epel-10-x86_64
     nowait: true
 
@@ -97,15 +110,18 @@ decisions:
       fetched to results/trackboi/<chroot>/ (workspace), manifest results/trackboi/artifacts.yml
   publish:
     guard: rpm_pipeline__stage_publish (default false) — opt-in, Phase 5 must pass first
-    create: copr-cli create b08x/trackboi --chroot fedora-44-x86_64 --chroot epel-10-x86_64
-    submit: copr-cli build b08x/trackboi <srpm> --chroot <target> --nowait
+    create: "SKIP — b08x/syncopated already exists; the publish stage asserts existence and never calls copr-cli create"
+    submit: >-
+      copr-cli build syncopated <srpm>
+      --exclude-chroot <each project chroot except the submission's own target> --nowait.
+      fedora-44 submission excludes fedora-43/45 + epel-9 + epel-10 (builds ONLY
+      fedora-44-x86_64); .el10 submission excludes fedora-43/44/45 + epel-9 (builds
+      ONLY epel-10-x86_64) — SRPM dist-tag integrity, per the user's
+      'copr-cli build --exclude-chroot ... syncopated' invocation pattern.
 
 host_gaps: # discovered on tinybot (AlmaLinux 10.2) at authoring time — provision before Phase 5
   - bun is NOT installed on tinybot (payload build needs it; provisioning owned by setup_server/operator)
-  - /etc/mock/almalinux+epel-10-x86_64.cfg does NOT exist on tinybot; stock mock
-    ships 'alma+epel-10-x86_64.cfg'. Either deploy the custom config via
-    setup_server or override rpm_pipeline__mock_targets accordingly. The build
-    stage fails fast with guidance if a declared config is missing.
+  - "/etc/mock/almalinux+epel-10-x86_64.cfg was missing on tinybot initially; the Phase 5 verifier deployed the workspace template (roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2) to tinybot and patched the include() bug on the deployed copy only. RESOLVED DURABLY in the workspace template (Phase 3 reopen): include() now carries the .cfg extension and the EPEL baseurl points to /pub/epel/$releasever/Everything/$basearch/ — redeploying via setup_server (rpmbuild.yml) now writes a correct config, superseding the patched copy."
 
 operator_runbook:
   sources: ansible-playbook playbooks/trackboi.yml --tags sources
@@ -121,10 +137,31 @@ pipeline_state:
   deps: complete # dependency map: no missing deps; packaging set confirmed by user
   ansible: complete # tasks/trackboi.yml + playbooks/trackboi.yml + roles/rpm_pipeline authored; gates green
   spec: complete # Phase 4 (rpm-spec-author): roles/packages/files/trackboi/trackboi.spec authored + sanitized
-  verify: failed # Phase 5 (rpm-build-verifier): all 3 chroots FAIL at buildsrpm (Source0 basename mismatch, Phase 4); alma chroot also fails chroot init (EPEL baseurl 404, Phase 3 template); see phase_notes.verify
-  publish: pending # Phase 6 (rpm-repo-publisher): COPR b08x/trackboi submission
+  verify: complete # Phase 5 re-run (rpm-build-verifier): PASS — all 3 chroots built + rpmlint-reviewed + NVR-verified; see phase_notes.verify
+  publish: complete # Phase 6 (rpm-repo-publisher): COPR syncopated builds 11260169 (fedora-44-x86_64) + 11260178 (epel-10-x86_64) succeeded; both repos populated with trackboi-0.3.1-1; see phase_notes.publish
 
 phase_notes:
+  plan_corrections:
+    - correction: "COPR target changed per user confirmation: publish to the EXISTING project b08x/syncopated (not a new b08x/trackboi). Project chroots (copr-cli get): fedora-43/44/45-x86_64, epel-9/10-x86_64; this release targets only fedora-44-x86_64 + epel-10-x86_64."
+      changes: >-
+        roles/rpm_pipeline/defaults/main.yml: rpm_pipeline__copr_project=b08x/syncopated,
+        new rpm_pipeline__copr_project_chroots (project fact list) + documented cross-family
+        exclusion rationale; roles/rpm_pipeline/tasks/publish.yml: copr-cli create REMOVED —
+        replaced by an existence assertion (fails fast if the project is missing; creation
+        is out of remit), and each submission now passes --exclude-chroot for every project
+        chroot except its own target (derived from rpm_pipeline__copr_project_chroots |
+        difference([target])): f44 excludes f43+f45+epel-9+epel-10; epel-10 excludes
+        f43+f44+f45+epel-9. tasks/trackboi.yml targets.copr + decisions.publish mirrored.
+    - correction: "CLI rendering + publish-stage crash fix (Phase 6 publisher evidence; release already published via direct copr-cli fallback): (1) publish.yml 'Find the SRPM' task when-condition typoed the variable as __rpm_pipeline__publish_source_map (undefined) -> crash 'dict2items requires a dictionary, got AnsibleUndefined'; corrected to rpm_pipeline__publish_source_map. (2) per user directive, copr-cli invocations now use the BARE project name 'syncopated' (copr-cli resolves the user from its config): rpm_pipeline__copr_project: syncopated; new rpm_pipeline__copr_user: b08x keeps web/repo URL derivation fully-qualified (https://download.copr.fedorainfracloud.org/results/b08x/syncopated/). Exclusion sets unchanged (f44 submission excludes f43+f45+epel-9+epel-10; epel-10 submission excludes f43+f44+f45+epel-9)."
+  phase3_reopens:
+    - defect: "spec_workspace stage synced only .spec + /sources/ — support files beside the spec (trackboi.desktop Source2, THIRD-PARTY-LICENSES Source3) never reached ~/rpmbuild/SOURCES on tinybot (Phase 5 evidence: verifier had to scp them)"
+      fix: "roles/rpm_pipeline/tasks/spec_workspace.yml — SOURCES sync now stages EVERY regular file in the package directory (significant condition: spec excluded, .gitkeep excluded); stage header and status report updated accordingly"
+    - defect: "roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2 bug (a): include('almalinux-<major>-<arch>') missing .cfg — mock 6.9: 'ERROR: Could not find included config file: /etc/mock/almalinux-10-x86_64'"
+      fix: "template now include('almalinux-{{ ansible_distribution_major_version }}-{{ target_arch }}.cfg')"
+    - defect: "same template bug (b): EPEL baseurl https://dl.fedoraproject.org/pub/epel/el$releasever/BaseOS/$basearch/ returns 404"
+      fix: "template now baseurl=https://dl.fedoraproject.org/pub/epel/$releasever/Everything/$basearch/"
+    - check: "sibling mock templates audited for bugs (a)/(b): NOT affected — rocky-10-x86_64.cfg.j2 and rocky+epel-10-x86_64.cfg.j2 use include('...cfg')/.tpl forms and custom-epel-z-10.tpl uses valid metalinks. Suspected (unfixed, out of scope) name mismatches: rocky templates include 'templates/rocky-10.tpl' / 'templates/epel-z-10.tpl' while setup_server deploys those tpls as custom-rocky-10.tpl / custom-epel-z-10.tpl."
+    - check: "sync conditions validated with a controller-local conditional probe (ansible-playbook on localhost, no tinybot involvement): the 2-backslash search() patterns used in spec_workspace.yml (is search('.spec$'), negations) match as intended."
   ansible:
     syntax_check: "ansible-playbook playbooks/trackboi.yml --syntax-check -> rc 0 (playbook: playbooks/trackboi.yml)"
     ansible_lint: >-
@@ -137,6 +174,9 @@ phase_notes:
       additionally excludes the root-anchored 'tasks/' data directory because this
       ansible-lint v25 build misclassifies the per-RPM plan files there as Ansible
       task lists (schema[tasks]) and does not honor config kinds reclassification.
+      Phase-3 reopen gate runs re-verified after the sync/template fixes:
+      rpmbuild.yml --syntax-check, playbooks/trackboi.yml --syntax-check and
+      ansible-lint all pass (results recorded in the Phase 3 report).
   spec:
     spec_path: roles/packages/files/trackboi/trackboi.spec
     support_files: # beside the spec per repo convention; consumed via SOURCES
@@ -209,76 +249,151 @@ phase_notes:
         justified warning (invalid-url Source1, staged payload artifact).
   verify:
     overall_verdict: >-
-      FAIL — no chroot produced artifacts; two blockers routed to owning phases
-      per user decision (STOP), plus two pipeline/template defects surfaced.
-    provisioning:
-      bun: >-
-        bun 1.4.4 installed per-user on tinybot (official installer). The bun
-        PATH export was additionally appended to ~/.bash_profile because the
-        sources stage pre-check runs 'bash -lc' (login bash reads .bash_profile,
-        not the .zshrc the installer touched); sources-stage build tasks already
-        add ~/.bun/bin per-task. Host gap, provisioning-owned: ImageMagick was
-        also missing — payload build (just build -> assets-brand ->
-        scripts/generate-brand-icons.ts) fails 'error: ImageMagick is required
-        to generate app icons. Install `magick` or `convert`.' — installed on
-        tinybot via sudo dnf (ImageMagick).
-      mock_config: >-
-        almalinux+epel-10-x86_64.cfg deployed on tinybot via the repo method
-        (ansible-playbook rpmbuild.yml --limit tinybot --tags mock-config with
-        -e mock_configs override of template almalinux+epel.cfg.j2; NOPASSWD
-        sudo, become not interactive). TWO defects in
-        roles/setup_server/templates/etc/mock/almalinux+epel.cfg.j2:
-        (1) include('almalinux-10-x86_64') lacks the '.cfg' extension -> mock
-        6.9: "ERROR: Could not find included config file:
-        /etc/mock/almalinux-10-x86_64". Patched on the DEPLOYED file only
-        (user-approved; /etc/mock/almalinux+epel-10-x86_64.cfg.bak-patch kept);
-        repo template NOT modified — defect stands for re-routing.
-        (2) config_opts['dnf.conf'] += [epel] baseurl https://...
-        /pub/epel/el$releasever/BaseOS/$basearch/ is 404 (HTTP verified).
-        Correct: /pub/epel/10/Everything/$basearch/ (HTTP 200). NOT patched —
-        user ordered STOP for template fix; chroot init fails on it.
-    payload: >-
-      sources stage PASS after provisioning fixes: bun install --frozen-lockfile
-      + bun run build + bunx electron-builder --linux --dir --publish never OK.
-      Payload: roles/packages/files/trackboi/sources/trackboi-payload-0.3.1-
-      linux-x64.tar.gz, 151489414 bytes, single top-level dir
-      'trackboi-payload-0.3.1-linux-x64/' (verified with tar tzf — spec %prep
-      requirement). Source0 trackboi-0.3.1.tar.gz (335601 bytes) staged.
-    spec_workspace: >-
-      stage synced spec + both tarballs, but trackboi.desktop (Source2) and
-      THIRD-PARTY-LICENSES (Source3) were SILENTLY SKIPPED: Phase 3 defect in
-      roles/rpm_pipeline/tasks/spec_workspace.yml — the SPECS sync matches only
-      '\.spec$', the SOURCES sync matches only '/sources/', and support files
-      beside the spec match neither. Manually staged on tinybot per user
-      decision (scp to ~/rpmbuild/SOURCES; md5 verified equal). All four sources
-      present in ~/rpmbuild/SOURCES before the build stage. Defect stands for
-      re-routing to Phase 3.
+      PASS — re-verify complete: all three declared chroots (fedora-44-x86_64,
+      almalinux+epel-10-x86_64, rocky+epel-10-x86_64) produced verified
+      SRPM + RPM artifacts via mock clean-chroot builds; rpmlint reviewed,
+      every finding fixed or justified; NVR integrity holds across spec,
+      SRPM, and RPM.
+    first_run: >-
+      FAIL (superseded): routed Source0 basename mismatch (commit 19a4156
+      fixed it: URL #/ local-name fragment) to Phase 4 and the almalinux+epel
+      mock template include-extension + EPEL baseurl defects to Phase 3
+      (both fixed by the engineer); spec_workspace support-file sync defect
+      also fixed. Manual deviations from run 1 (scp'd Source2/3, deployed
+      config patch) are superseded by the fixed pipeline this run.
+    provisioning_redeploy: >-
+      almalinux+epel-10-x86_64.cfg re-deployed via the repo method
+      (rpmbuild.yml --limit tinybot --tags mock-config with -e mock_configs
+      override). Diff of the deployed file vs the 2026-11-04 .bak-patch copy
+      shows exactly the two template fixes: include('almalinux-10-x86_64.cfg')
+      and baseurl https://dl.fedoraproject.org/pub/epel/$releasever/Everything/
+      $basearch/. Deployed file IS the authoritative template render (manual
+      patch superseded; host-side backups kept for provenance only).
+      mock --debug-config rc 0. Sources not re-fetched (unchanged, verified
+      present); spec stage re-run re-synced the updated spec + support files.
     build_verdicts: >-
-      mock clean-chroot builds via mock-build.sh (supported automation),
-      all three declared chroots FAILED, no artifacts produced:
-      - fedora-44-x86_64: FAIL at mock buildsrpm (rpmbuild -bs) — 'error: Bad
-        file: /builddir/build/SOURCES/v0.3.1.tar.gz: No such file or
-        directory'. (mock-srpm tempdir /tmp/mock-srpm-5RHSxf)
-      - almalinux+epel-10-x86_64: FAIL at chroot init (minimal buildroot dnf):
-        'Errors during downloading metadata for repository 'epel': Error:
-        Failed to download metadata for repo 'epel': Cannot download
-        repomd.xml: Cannot download repodata/repomd.xml: All mirrors were
-        tried' — root cause: template EPEL baseurl 404 (see provisioning).
-        (tempdir /tmp/mock-srpm-zgzstI)
-      - rocky+epel-10-x86_64: FAIL at mock buildsrpm (rpmbuild -bs) — same
-        'Bad file' Source0 error as fedora. (tempdir /tmp/mock-srpm-RNavLM)
-      Root cause A (Phase 4): spec Source0 URL basename 'v0.3.1.tar.gz' !=
-      staged filename 'trackboi-0.3.1.tar.gz' (source0_file); rpmbuild -bs
-      'Bad file'. Standard fix: '#/%{name}-%{version}.tar.gz' fragment on
-      Source0 (or stage the file under the URL basename). User ordered STOP
-      for Phase 4 fix — spec untouched.
-      Root cause B (Phase 3/provisioning): EPEL baseurl defect above. User
-      ordered STOP for template fix.
-      No srpm rebuilds, no rpmlint on binaries (no artifacts), no scrubs
-      performed; no retries — failures are deterministic, not stale-chroot.
-    next: >-
-      Re-enter Phase 4 for the Source0 fix + Phase 3 for the spec_workspace
-      support-file sync and the setup_server mock template include/baseurl
-      defects, then re-run the sources/spec/build stages (spec stage note:
-      manual Source2/Source3 staging and the deployed-file mock patches must
-      be superseded by the fixed pipeline before the release is clean).
+      mock clean-chroot builds via scripts/mock-build.sh: PASS in all three
+      chroots, first attempt, no retries, no scrubs. Builder results at
+      ~/rpmbuild-pipeline/trackboi/results/<chroot>/ (SRPM+RPM plus
+      build.log, root.log, state.log, installed_pkgs.log); fetched to
+      results/trackboi/<chroot>/ in the workspace; manifest
+      results/trackboi/artifacts.yml. Per chroot: fedora-44-x86_64
+      trackboi-0.3.1-1.fc44 (SRPM 151300356 B, RPM 111142714 B),
+      almalinux+epel-10-x86_64 trackboi-0.3.1-1.el10 (SRPM 151300451 B,
+      RPM 111352709 B), rocky+epel-10-x86_64 trackboi-0.3.1-1.el10
+      (SRPM 151300451 B, RPM 111352657 B). NVR integrity: rpm -qp confirms
+      the same Name-Version-Release through spec (0.3.1, release 1),
+      SRPM, and RPM per chroot; dist tags .fc44 / .el10 / .el10 as
+      planned. SRPM contains trackboi.spec + exactly the four sources,
+      with Source0 embedded as trackboi-0.3.1.tar.gz (Phase 4 fragment
+      fix verified inside the SRPM).
+    rpmlint: >-
+      rpmlint 2.8.0 (defaults, no local overrides) run on spec + SRPM + RPM
+      per chroot; category profiles IDENTICAL across all three chroots.
+      Spec: 0 errors, 1 warning — invalid-url Source1 (WAIVED, documented:
+      builder-host payload artifact, no permanent URL; Source0 carries the
+      permanent URL). SRPM: 4 spelling-error errors on %description words
+      prebuilt/vendored/sandboxing/setuid (WAIVED: dictionary false
+      positives; standard technical vocabulary) + invalid-url Source1
+      (waived). RPM: 123 errors / 7 warnings, fully accounted:
+      dir-or-file-in-opt x100 (WAIVED, documented: intentional prebuilt
+      third-party bundle under /opt); explicit-lib-dependency x17 (JUSTIFIED:
+      deliberate explicit Requires — ELF autoreq/provides scanning excluded
+      for /opt/trackboi, runtime deps come solely from the verified Phase 2
+      dep map); spelling-error x4 (waived); binary-or-shlib-defines-rpath x2
+      with RUNPATH $ORIGIN on /opt/trackboi/{libffmpeg.so,trackboi}
+      (JUSTIFIED: upstream Electron launcher resolves sibling libs via
+      $ORIGIN — self-contained, no system path capture);
+      unstripped-binary-or-object x1 libvulkan.so.1 (WAIVED, documented:
+      __strip /bin/true, prebuilt ELF shipped unmodified);
+      symlink-to-binary-with-shebang x1 (JUSTIFIED as false positive:
+      Requires includes bash); files-duplicate x2 duplicated LICENSE files
+      inside vendored node_modules gnu/musl variants (JUSTIFIED: third-party
+      content shipped verbatim); desktopfile-without-binary x1 (JUSTIFIED:
+      rpmlint cannot follow the /usr/bin/trackboi symlink to the /opt
+      wrapper; binary exists — documented usr_bin_entry decision);
+      binary-or-shlib-calls-gethostbyname x1 on /opt/trackboi/trackboi
+      (JUSTIFIED: vendored Electron/Chromium runtime legacy API, functional
+      on target glibc); no-manual-page-for-binary x1 (WAIVED, documented:
+      upstream ships none). Nothing unaccounted.
+    buildlog_and_sanity: >-
+      build.log reviewed per chroot: %check executed and desktop-file-validate
+      ran green in all three (build aborts on %check failure); check-buildroot,
+      check-rpaths, check-files all clean; sole rpmbuild warning in all three:
+      'warning: absolute symlink: /usr/bin/trackboi ->
+      /opt/trackboi/resources/bin/trackboi' (documented usr_bin_entry
+      decision, justified). Requires sanity: rpm -qp --requires identical
+      across all three chroots — 27 Requires verbatim from the Phase 2 dep
+      map (alsa-lib, at-spi2-core, atk, bash, cups-libs, dbus-libs, expat,
+      gtk3, hicolor-icon-theme, libX*, libdrm, libwayland-*, libxkbcommon,
+      mesa-libEGL, mesa-libGL, mesa-libgbm, nss, systemd-libs) + 4
+      Recommends (avahi-libs, git >= 2.40, which, xdg-utils); no /opt-derived
+      capabilities leak (exclude-filters hold). Files sanity: 109 entries —
+      86 regular 0644, 8 regular 0755, 1 symlink, 14 dirs 0755; NO setuid or
+      setgid modes anywhere (sandbox decision holds); chrome-sandbox absent;
+      /usr/share/applications/trackboi.desktop, hicolor 512x512 png + scalable
+      svg, /usr/share/licenses/trackboi/{LICENSE,THIRD-PARTY-LICENSES},
+      /usr/share/doc/trackboi/README.md all present per spec %files.
+    publisher_note: >-
+      Ready for Phase 6 (COPR b08x/trackboi, chroots fedora-44-x86_64 +
+      epel-10-x86_64, epel_srpm_source almalinux+epel-10-x86_64 per plan).
+      No publish action taken by Phase 5; artifacts referenced from
+      results/trackboi/artifacts.yml.
+  publish:
+    overall: >-
+      COMPLETE — trackboi 0.3.1-1 published to the EXISTING COPR project
+      syncopated (b08x/syncopated; creation skipped by design) in exactly two
+      chroots: fedora-44-x86_64 (build 11260169) and epel-10-x86_64 (build
+      11260178). Both builds succeeded; both repos confirmed populated with
+      trackboi-0.3.1-1 binary RPMs.
+    stage_defect: >-
+      Playbook publish stage FAILED before submitting anything — Phase 3 fix
+      required. Verbatim: "The conditional check
+      '__rpm_pipeline__publish_source_map | dict2items | length > 0' failed.
+      The error was: error while evaluating conditional
+      (__rpm_pipeline__publish_source_map | dict2items | length > 0): Unable
+      to look up a name or access an attribute in template string ...
+      dict2items requires a dictionary, got <class
+      'ansible.template.native_helpers.AnsibleUndefined'> instead."
+      Root cause: roles/rpm_pipeline/tasks/publish.yml line 89 'when:' typos
+      the variable as __rpm_pipeline__publish_source_map (leading double
+      underscore — undefined) while line 85 correctly uses
+      rpm_pipeline__publish_source_map. Play recap: tinybot ok=9 changed=0
+      failed=1, rc 2 (no builds submitted). Fell back per Phase 6 brief to
+      the equivalent direct copr-cli submissions.
+    project_arg: >-
+      Both submissions used the fully-qualified name 'b08x/syncopated' (same
+      underlying project; the stage default renders 'b08x/syncopated' at
+      roles/rpm_pipeline/defaults/main.yml line 45). Mid-publish user
+      correction: copr-cli invocations must use the bare name 'syncopated'.
+      Recorded; all subsequent copr-cli calls (status/monitor/list-builds)
+      used 'syncopated'. Existing builds NOT cancelled (destructive op —
+      forbidden). Phase 3 follow-up: render the bare name in the publish stage.
+    submissions:
+      - target_chroot: fedora-44-x86_64
+        build_id: 11260169
+        command: >-
+          copr-cli build b08x/syncopated
+          results/trackboi/fedora-44-x86_64/trackboi-0.3.1-1.fc44.src.rpm
+          --exclude-chroot fedora-43-x86_64 --exclude-chroot fedora-45-x86_64
+          --exclude-chroot epel-9-x86_64 --exclude-chroot epel-10-x86_64
+          --nowait (submitted from the controller; SRPM 151,300,356 B;
+          builds ONLY fedora-44-x86_64)
+        state: succeeded
+      - target_chroot: epel-10-x86_64
+        build_id: 11260178
+        command: >-
+          copr-cli build b08x/syncopated
+          results/trackboi/almalinux+epel-10-x86_64/trackboi-0.3.1-1.el10.src.rpm
+          --exclude-chroot fedora-43-x86_64 --exclude-chroot fedora-44-x86_64
+          --exclude-chroot fedora-45-x86_64 --exclude-chroot epel-9-x86_64
+          --nowait (alma EL10 SRPM per epel_srpm_source; SRPM 151,300,451 B; builds ONLY epel-10-x86_64)
+        state: succeeded
+    chroot_integrity: >-
+      'copr-cli monitor syncopated' shows trackboi 0.3.1-1 ONLY in
+      fedora-44-x86_64 (build 11260169, succeeded) and epel-10-x86_64
+      (build 11260178, succeeded) — no cross-family leakage into
+      fedora-43-x86_64, fedora-45-x86_64 or epel-9-x86_64.
+    repo_population:
+      - "https://download.copr.fedorainfracloud.org/results/b08x/syncopated/fedora-44-x86_64/ — repodata primary.xml lists Packages/t/trackboi-0.3.1-1.fc44.{x86_64,src}.rpm; direct fetch of the x86_64 RPM: HTTP 200, 111,142,782 B"
+      - "https://download.copr.fedorainfracloud.org/results/b08x/syncopated/epel-10-x86_64/ — repodata primary.xml lists Packages/t/trackboi-0.3.1-1.el10.{x86_64,src}.rpm; direct fetch of the x86_64 RPM: HTTP 200, 111,352,717 B"

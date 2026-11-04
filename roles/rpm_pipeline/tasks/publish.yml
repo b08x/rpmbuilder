@@ -1,0 +1,131 @@
+---
+# Publish stage — SRPM submission to the EXISTING COPR project 'syncopated' (b08x/syncopated; Phase 6).
+#
+# OPT-IN stage: guarded by rpm_pipeline__stage_publish (default false) so a
+# plain playbook run never publishes. It must only be run after the Phase 5
+# gate has passed (verdict per chroot per package). Invocation:
+#   ansible-playbook playbooks/trackboi.yml --tags publish -e rpm_pipeline__stage_publish=true
+#
+# COPR chroot mapping: fedora-44-x86_64 -> fedora-44-x86_64; both EL10 mock
+# builds (almalinux+epel-10-x86_64, rocky+epel-10-x86_64) satisfy the single
+# 'epel-10-x86_64' COPR chroot — the SRPM is submitted once for it, from the
+# EL10 chroot named in rpm_pipeline__epel_srpm_source.
+#
+# The project b08x/syncopated EXISTS and is NEVER created here (creating an
+# existing COPR project errors). copr-cli invocations use the BARE project
+# name 'syncopated' (copr-cli resolves the username from its config);
+# rpm_pipeline__copr_user composes web/repo URLs. copr-cli build defaults to ALL project
+# chroots, so each submission explicitly bans every project chroot except its
+# own target via --exclude-chroot, preserving SRPM dist-tag integrity: the
+# fedora-44 submission excludes fedora-43/45 + epel-9 + epel-10; the epel-10
+# submission excludes fedora-43/44/45 + epel-9. Exclusion sets are derived
+# from rpm_pipeline__copr_project_chroots minus the submission target.
+
+- name: Check copr-cli availability on the builder
+  ansible.builtin.command:
+    argv:
+      - bash
+      - -lc
+      - command -v copr-cli
+  register: __rpm_pipeline__copr_check
+  changed_when: false
+  failed_when: false
+
+- name: Require copr-cli for publishing
+  ansible.builtin.assert:
+    that:
+      - __rpm_pipeline__copr_check.rc == 0
+    fail_msg: >-
+      copr-cli was not found on {{ inventory_hostname }} — install the copr-cli
+      package first (provisioning is owned by setup_server).
+
+- name: Check the COPR API configuration
+  ansible.builtin.stat:
+    path: "{{ ansible_env.HOME }}/.config/copr"
+  register: __rpm_pipeline__copr_conf
+
+- name: Require COPR credentials
+  ansible.builtin.assert:
+    that:
+      - __rpm_pipeline__copr_conf.stat.exists
+    fail_msg: >-
+      No COPR API config at {{ ansible_env.HOME }}/.config/copr on
+      {{ inventory_hostname }}. Run 'copr-cli whoami' / create an API token and
+      place the config first.
+
+- name: Check whether the COPR project exists
+  ansible.builtin.command:
+    cmd: "copr-cli get {{ rpm_pipeline__copr_project }}"
+  register: __rpm_pipeline__copr_project_state
+  changed_when: false
+  failed_when: false
+
+- name: Require the existing COPR project (creation is intentionally not performed)
+  ansible.builtin.assert:
+    that:
+      - __rpm_pipeline__copr_project_state.rc == 0
+    fail_msg: >-
+      COPR project {{ rpm_pipeline__copr_project }} does not exist ('copr-cli
+      get' failed). This release publishes to the user's existing project —
+      the pipeline must never create it (copr-cli create on an existing
+      project errors). Create the project out-of-band or override
+      rpm_pipeline__copr_project.
+
+- name: Report project creation skipped
+  ansible.builtin.debug:
+    msg: >-
+      COPR project {{ rpm_pipeline__copr_project }} already exists — creation
+      skipped by design; submissions will target only
+      {{ rpm_pipeline__copr_chroots | join(', ') }} via explicit
+      --exclude-chroot flags.
+
+- name: Find the SRPM for each COPR chroot
+  ansible.builtin.find:
+    paths: "{{ rpm_pipeline__results_dir }}/{{ item.value }}"
+    patterns: ["*.src.rpm"]
+    file_type: file
+  loop: "{{ rpm_pipeline__publish_source_map | dict2items }}"
+  loop_control:
+    label: "{{ item.key }} <- {{ item.value }}"
+  register: __rpm_pipeline__srpm_find
+  when: rpm_pipeline__publish_source_map | dict2items | length > 0
+
+- name: Require exactly one SRPM per COPR chroot
+  ansible.builtin.assert:
+    that:
+      - item.files | length == 1
+    fail_msg: >-
+      Expected exactly one *.src.rpm in
+      {{ rpm_pipeline__results_dir }}/{{ item.item.value }} for the COPR chroot
+      {{ item.item.key }} — found {{ item.files | length }}. Run the build stage
+      first (Phase 5 must have passed before publishing).
+  loop: "{{ __rpm_pipeline__srpm_find.results | default([], true) }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+- name: Submit the SRPM build per COPR chroot with cross-family exclusions
+  ansible.builtin.command:
+    cmd: >-
+      copr-cli build {{ rpm_pipeline__copr_project }} {{ item.1.path }}{%
+      for c in rpm_pipeline__copr_project_chroots | difference([item.0.item.key]) %}
+      --exclude-chroot {{ c }}{% endfor %}{{ ' --nowait' if rpm_pipeline__copr_nowait | bool else '' }}
+  loop: "{{ __rpm_pipeline__srpm_find.results | default([], true) | subelements('files') }}"
+  loop_control:
+    label: "{{ item.0.item.key }} <- {{ item.1.path | basename }}"
+  when: __rpm_pipeline__srpm_find.results | default([], true) | length > 0
+  changed_when: true
+
+- name: Report COPR submission status
+  ansible.builtin.debug:
+    msg: >-
+      Submitted {{ __rpm_pipeline__srpm_find.results | default([], true) | length }}
+      SRPM build(s) to the existing COPR project
+      {{ rpm_pipeline__copr_project }}, each building ONLY its own target
+      chroot ({{ rpm_pipeline__copr_chroots | join(', ') }}) — every other
+      project chroot was excluded via --exclude-chroot, preserving SRPM
+      dist-tag integrity (no .fc44 binaries on epel, no .el10 binaries on
+      fedora). Build IDs are printed in the task output above — track them
+      with 'copr-cli watch-build <id>', at
+      https://copr.fedorainfracloud.org/coprs/{{ rpm_pipeline__copr_user }}/{{ rpm_pipeline__copr_project }}/builds/,
+      or from the repo at
+      https://download.copr.fedorainfracloud.org/results/{{ rpm_pipeline__copr_user }}/{{ rpm_pipeline__copr_project }}/.

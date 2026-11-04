@@ -1,0 +1,27 @@
+---
+# rpm_pipeline role metadata
+
+dependencies: []
+galaxy_info:
+  author: "Ansible Automation Framework"
+  description: "Builds and publishes a single RPM release: payload bundle, spec staging, mock builds, COPR publication"
+  company: ""
+  license: MIT
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: Fedora
+      versions:
+        - "all"
+    - name: EL
+      versions:
+        - "all"
+
+  galaxy_tags:
+    - rpm
+    - packaging
+    - mock
+    - copr
+    - pipeline
+
+allow_duplicates: false
