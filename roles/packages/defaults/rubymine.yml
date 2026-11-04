@@ -222,7 +222,7 @@ pipeline_state:
   ansible: complete # roles/packages/defaults/rubymine.yml + main.yml mirror + playbooks/rubymine.yml authored (bundled), reworked to the downloader model; gates green (see phase_notes.ansible)
   spec: complete # Phase 4 REWORK delivered: roles/packages/files/rubymine/rubymine.spec (downloader model, comment hygiene, bundled-model macros removed) — see phase_notes.spec
   verify: complete # Phase 5 PASS — re-verify LOOP 2 of 2 (downloader model, 2026-11-04): all 3 chroots built SRPM + binary RPM, artifacts fetched, manifest rendered, NVR chain complete, rpmlint findings all waived except ONE advisory (see phase_notes.verify.downloader_model_loop2). Phase 6 remains gated on the operator's review.
-  publish: pending # Phase 6 (rpm-repo-publisher) — COPR syncopated, chroots fedora-44-x86_64 + epel-10-x86_64; gated on a passing Phase 5
+  publish: complete # Phase 6 PASS (2026-11-04): runbook publish stage (ansible-playbook playbooks/rubymine.yml --tags publish) submitted both SRPMs to the EXISTING COPR project syncopated — build 11261082 fedora-44-x86_64, build 11261083 epel-10-x86_64, both succeeded; repodata + copr-cli monitor confirm rubymine 2026.2.4-1 binary+src ONLY in those two chroots, zero entries in fedora-43/45 + epel-9 (see phase_notes.publish)
 
 phase_notes:
   plan_corrections:
@@ -683,4 +683,58 @@ phase_notes:
         history. publish NOT run — Phase 6 stays gated on the
         operator's review of this verdict.
 
-  publish: { status: pending } # Phase 6 (rpm-repo-publisher)
+  publish: # Phase 6 (rpm-repo-publisher) — COMPLETE 2026-11-04; primary runbook path used, no fallback needed
+    status: complete
+    invocation: >-
+      Runbook path: ansible-playbook playbooks/rubymine.yml --tags publish
+      (controller gir, play host tinybot). Play recap: tinybot ok=13
+      changed=1 unreachable=0 failed=0 skipped=0. All stage assertions
+      green — copr-cli available on the builder, ~/.config/copr present,
+      project exists (copr-cli get syncopated: fedora-43/44/45-x86_64 +
+      epel-9/10-x86_64; creation skipped by design), exactly one
+      *.src.rpm per mapped builder result dir (fc44 24697 B, el10
+      24818 B — sizes match the Phase 5 manifest artifacts.yml). No
+      copr-cli create/delete/reset/fork invoked; artifacts untouched.
+    submissions:
+      - copr_chroot: fedora-44-x86_64
+        srpm: /home/b08x/rpmbuild-pipeline/rubymine/results/fedora-44-x86_64/rubymine-2026.2.4-1.fc44.src.rpm
+        command: >-
+          copr-cli build syncopated rubymine-2026.2.4-1.fc44.src.rpm
+          --exclude-chroot fedora-43-x86_64 --exclude-chroot
+          fedora-45-x86_64 --exclude-chroot epel-9-x86_64
+          --exclude-chroot epel-10-x86_64 --nowait
+        build_id: 11261082
+        state: succeeded
+        built_chroots: [fedora-44-x86_64]
+      - copr_chroot: epel-10-x86_64
+        srpm: /home/b08x/rpmbuild-pipeline/rubymine/results/almalinux+epel-10-x86_64/rubymine-2026.2.4-1.el10.src.rpm
+        command: >-
+          copr-cli build syncopated rubymine-2026.2.4-1.el10.src.rpm
+          --exclude-chroot fedora-43-x86_64 --exclude-chroot
+          fedora-44-x86_64 --exclude-chroot fedora-45-x86_64
+          --exclude-chroot epel-9-x86_64 --nowait
+        build_id: 11261083
+        state: succeeded
+        built_chroots: [epel-10-x86_64]
+    repo_state_evidence: >-
+      copr-cli watch-build 11261082 11261083: both pending 17:00-17:01,
+      running 17:01:26, succeeded 17:02:27 (fast text-only cargo as
+      planned). copr-cli monitor syncopated lists rubymine 2026.2.4-1
+      succeeded ONLY under builds 11261082 (fedora-44-x86_64) and
+      11261083 (epel-10-x86_64). Repodata (primary.xml.gz fetched from
+      the download CDN): fedora-44-x86_64 lists Packages/r/
+      rubymine-2026.2.4-1.fc44.src.rpm +
+      rubymine-2026.2.4-1.fc44.x86_64.rpm (sourcerpm chaining
+      verified); epel-10-x86_64 lists Packages/r/
+      rubymine-2026.2.4-1.el10.src.rpm +
+      rubymine-2026.2.4-1.el10.x86_64.rpm. Rubymine grep hits in the
+      other project chroots' primary.xml: fedora-43-x86_64 = 0,
+      fedora-45-x86_64 = 0, epel-9-x86_64 = 0 — zero cross-family
+      leakage. Both repo dirs confirm via repomd.xml (valid 200
+      responses, fresh revision timestamps).
+    consumer_urls:
+      - "dnf copr enable b08x/syncopated"
+      - "dnf copr enable b08x/syncopated fedora-44-x86_64"
+      - "dnf copr enable b08x/syncopated epel-10-x86_64"
+      - https://download.copr.fedorainfracloud.org/results/b08x/syncopated/fedora-44-x86_64/
+      - https://download.copr.fedorainfracloud.org/results/b08x/syncopated/epel-10-x86_64/
