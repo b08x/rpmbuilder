@@ -37,18 +37,36 @@
 #   post scriptlet is guaranteed to run after those files land; the fetch
 #   is per-package and repeat-safe, so waiting for the end of the whole
 #   transaction would add nothing. Keeping the fetch in the post scriptlet
-#   also attributes download failures to this package's own install step.
+#   also keeps download visibility inside this package's own install step.
 #     Repeat-safety: the helper re-runs harmlessly. It skips the download
 #   entirely when the installed tree's build marker already matches the
 #   pinned build (repeated installs and upgrades must not re-fetch a
-#   gigabyte); on a mismatch it refreshes through a staging directory and a
-#   clean directory swap, keeping the previous tree aside only until the
+#   gigabyte); on a mismatch it refreshes through a staging directory and
+#   a clean directory swap, keeping the previous tree aside only until the
 #   new one is in place and then removing it. A failed fetch never touches
 #   the installed tree, and no backup leftovers are kept on purpose.
-#     Failure semantics: a failed download or checksum check exits nonzero
-#   with guidance; the package remains installed but not usable until the
-#   fetch is retried by hand (the helper command as root, or a plain
-#   package reinstall through the package manager).
+#     Failure semantics (revised in release 2 after field evidence): a
+#   failed download or checksum check inside the post scriptlet is
+#   reported loudly on stderr but the scriptlet exits ZERO. Release 1
+#   propagated the failure code on the theory that the package would stay
+#   installed-but-nonfunctional; the observed behavior of the DNF 5 tool
+#   on a consumer machine treats ANY scriptlet failure as a failed
+#   transaction and rolled back the whole install, leaving no package
+#   behind at all. So the wrapper now swallows only the exit code, never
+#   the message. The helper command itself still exits nonzero when run
+#   by hand, which keeps the failure visible to scripts and retry
+#   automation. A deliberate side benefit of warn-and-continue: the
+#   package becomes installable with no network connection at all —
+#   install now, fetch later with the same helper command.
+#     Fetch hardening (release 2): the helper fetches through the stable
+#   base URL only — every attempt gets a fresh redirect, because the
+#   signed CDN target URLs are time-limited and must not be reused.
+#   Transient errors, including the TLS record failure observed in the
+#   field against the CDN, are retried with a fixed delay; stalled
+#   transfers are aborted into the retry path; and the staged partial
+#   download is RESUMED across attempts instead of restarting a large
+#   transfer from zero. The checksum check of the completed archive stays
+#   the single integrity authority, which is what makes resume safe.
 #     Erase behavior: the preun scriptlet removes the downloaded tree, the
 #   launcher link and the generated icons ONLY on a true erase (its count
 #   argument equals zero). Upgrades never wipe the tree; they let the post
@@ -127,8 +145,12 @@
 #     same class.
 #   - the ghost directory under /opt: intentional claim of the downloader
 #     integration path (see GHOST OWNERSHIP above).
-#   - no manual page for the fetch helper: it is an internal helper; the
-#     README document ships as documentation and describes its usage.
+#   - a missing manual page for a binary, TWO instances, same class:
+#     one for the fetch helper (an internal helper; the README document
+#     ships as documentation and describes its usage), and one for the
+#     ghost launcher link (upstream ships no manual page; the README
+#     documents the rubymine command and the integrated application
+#     carries its own help system).
 #   - desktop entry without a matching packaged binary: the entry's
 #     program target is deliberately a post-install ghost, so the
 #     validation tool finds no shipped file at build time — by design.
@@ -142,16 +164,15 @@
 #     dictionary words.
 # =============================================================================
 
-# --- debug machinery kill (restored): nils the debug package set so the
-#     debug-info finder and its debug subpackages are skipped entirely —
-#     see the header paragraph for the triple-reproduced empty-list
-#     failure this prevents. This global survives regardless of cargo
-#     content and is the only restored bundled-model global.
+# --- debug machinery kill: nils the debug package set so the debug-info
+#     finder and its debug subpackages are skipped entirely. This global
+#     survives regardless of cargo content and is the only retained
+#     bundled-model global.
 %global debug_package %{nil}
 
 Name:           rubymine
 Version:        2026.2.4
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Installer for the JetBrains IDE for Ruby and Rails
 
 License:        MIT
@@ -231,12 +252,12 @@ the menu icons and the rubymine command. Completing the download means the
 end user accepts the JetBrains Tools User Agreement directly with
 JetBrains; RubyMine remains proprietary software.
 
-If the download fails, the package stays installed but the IDE is not
-usable until the fetch is tried again: run the rubymine-fetch command as
-root, or ask the package manager to install this package again. A
-matching build already present on the machine skips the download on
-upgrades and repeated installs. Erasing the package removes the downloaded
-tree as well.
+A transfer failure never fails the install: the package stays installed
+and the download can be retried with the rubymine-fetch command as root —
+the package even installs fine with no network at all. The fetch resumes
+partial transfers, retries transient errors automatically and skips the
+download when the matching build is already in place. Erasing the package
+removes the downloaded tree as well.
 
 %prep
 # No payload source exists: stage the packager-authored inputs into the
@@ -259,12 +280,20 @@ install -D -m 0644 %{SOURCE0} \
     %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %post
-%{_bindir}/%{name}-fetch || {
-    echo 'rubymine: the RubyMine download or setup did not complete.' >&2
-    echo 'rubymine: the package is installed but not usable yet;' >&2
-    echo 'rubymine: run rubymine-fetch as root, or ask the package manager to install this package again.' >&2
-    exit 1
-}
+# Warn-and-continue (release 2): a fetch failure must never fail the
+# transaction. Field evidence on a consumer machine showed DNF 5
+# treating the release-one scriptlet failure as a failed transaction and
+# rolling the whole install back, leaving no package at all. The wrapper
+# below swallows ONLY the exit code, never the message; the helper itself
+# still exits nonzero when run by hand, so retries and scripts see the
+# real outcome.
+if ! %{_bindir}/%{name}-fetch; then
+    echo 'rubymine: the RubyMine download or setup did not complete (network or CDN error).' >&2
+    echo 'rubymine: this is not fatal — the package is installed and stays installed;' >&2
+    echo 'rubymine: the IDE is just not usable until the fetch succeeds.' >&2
+    echo 'rubymine: run rubymine-fetch as root (about 1.1 GB; a partial download is resumed),' >&2
+    echo 'rubymine: or ask the package manager to run the install step again.' >&2
+fi
 
 %preun
 # True erase only (the scriptlet count argument equals zero): upgrades
@@ -305,12 +334,26 @@ grep -q "^Exec=rubymine" %{buildroot}%{_datadir}/applications/%{name}.desktop
 # Created on the target machine at install time and claimed here so the
 # paths stay owned and a true erase cleans them up. The attr directives
 # annotate the recorded metadata (mode 0755, root:root) so ghost entries
-# are not recorded with zero permissions and the bin-path ghost counts
+# are not reported with zero permissions and the bin-path ghost counts
 # as executable; the scriptlet's own creation governs the real files.
 %attr(0755,root,root) %ghost %{_bindir}/%{name}
 %attr(0755,root,root) %ghost /opt/%{name}
 
 %changelog
+* Wed Nov 04 2026 b08x <b08x@b08x.local> - 2026.2.4-2
+- Do not fail the rpm transaction on download errors (release 1 defect,
+  field evidence): the post wrapper now reports fetch failures loudly and
+  exits zero, after a consumer install showed DNF 5 rolling back the
+  whole transaction on a scriptlet error and leaving no package behind;
+  the package now also installs cleanly with no network at all
+- Hardened the fetch helper: transient errors including an observed CDN
+  TLS record failure are retried with a fixed delay, stalled transfers
+  abort into the retry path, and the staged partial download is resumed
+  through the stable base URL instead of restarting — the pinned checksum
+  of the completed file stays the integrity authority
+- Added the missing-manual-page waiver for the ghost launcher link to the
+  lint header
+
 * Wed Nov 04 2026 b08x <b08x@b08x.local> - 2026.2.4-1
 - Initial packaging: install-time downloader for JetBrains RubyMine
   2026.2.4 (build RM-262.11879.97)

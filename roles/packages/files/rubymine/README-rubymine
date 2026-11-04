@@ -14,14 +14,30 @@ for non-commercial use under the published JetBrains terms.
 
 
 If the download or the checksum check fails
-    The package stays installed, but the IDE is not usable yet. Retry as
-    root with the same helper the install step uses:
+    A transfer failure is NEVER fatal to the package: the install step
+    reports the problem and finishes, and the package stays installed.
+    The IDE is simply not usable until the fetch succeeds. Retry as root
+    with the same helper the install step uses:
 
         rubymine-fetch
 
     or ask the package manager to run the install step again:
 
         dnf reinstall rubymine
+
+    The helper is hardened: transient network and CDN errors
+    (including the TLS failures seen in the field) are retried
+    automatically, stalled transfers abort into the retry path, and a
+    partial download is resumed where it stopped rather than restarted
+    -- a broken 800 MB transfer continues from that point, it does not
+    begin at zero. The checksum check of the completed file remains the
+    single integrity authority, which is what makes resuming safe.
+
+Installing with no network
+    The package installs fine without any network connection at all:
+    nothing about the install requires the download to succeed. Complete
+    the installation later by running rubymine-fetch as root once the
+    machine has connectivity.
 
 Upgrades and repeated installs
     The download is skipped whenever the installed tree already matches

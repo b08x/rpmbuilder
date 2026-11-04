@@ -19,7 +19,7 @@
 package:
   name: rubymine
   version: "2026.2.4"
-  release: "1%{?dist}"
+  release: "2%{?dist}"
   arch: x86_64 # ExclusiveArch x86_64 kept deliberately (install guard; "arch-specific without binaries" waived) — NOT noarch
   summary: "Installer for the JetBrains IDE for Ruby and Rails" # mirrors the delivered spec Summary
   license: MIT # SPDX tag for the packager-authored cargo (desktop entry, fetch helper, notice texts); the downloaded IDE remains proprietary under the JetBrains Tools User Agreement, accepted by the end user directly with JetBrains at fetch time
@@ -221,7 +221,7 @@ pipeline_state:
   deps: complete # dependency map: rubymine only, missing_deps empty; packaging set confirmed by user at the Phase 2 gate; carried over unchanged into the downloader spec
   ansible: complete # roles/packages/defaults/rubymine.yml + main.yml mirror + playbooks/rubymine.yml authored (bundled), reworked to the downloader model; gates green (see phase_notes.ansible)
   spec: complete # Phase 4 REWORK delivered: roles/packages/files/rubymine/rubymine.spec (downloader model, comment hygiene, bundled-model macros removed) — see phase_notes.spec
-  verify: complete # Phase 5 PASS — re-verify LOOP 2 of 2 (downloader model, 2026-11-04): all 3 chroots built SRPM + binary RPM, artifacts fetched, manifest rendered, NVR chain complete, rpmlint findings all waived except ONE advisory (see phase_notes.verify.downloader_model_loop2). Phase 6 remains gated on the operator's review.
+  verify: complete # Phase 5 PASS (MAINTENANCE -2, 2026-11-04): all 3 chroots green — NVR rubymine-2026.2.4-2.fc44 / -2.el10 chain complete, warn-and-continue scriptlet verified in the binaries, manifest rendered, EVERY rpmlint finding waived (former launcher-manpage advisory now covered in-header). -1 loop-2 PASS record preserved in phase_notes.verify.downloader_model_loop2.
   publish: complete # Phase 6 PASS (2026-11-04): runbook publish stage (ansible-playbook playbooks/rubymine.yml --tags publish) submitted both SRPMs to the EXISTING COPR project syncopated — build 11261082 fedora-44-x86_64, build 11261083 epel-10-x86_64, both succeeded; repodata + copr-cli monitor confirm rubymine 2026.2.4-1 binary+src ONLY in those two chroots, zero entries in fedora-43/45 + epel-9 (see phase_notes.publish)
 
 phase_notes:
@@ -389,6 +389,19 @@ phase_notes:
       to directives by role ("the license directive", "the post scriptlet").
       The fatal macro-in-comment line-59 class from the bundled spec is
       eliminated by construction.
+    maintenance_release: >-
+      Phase 4 maintenance rework bumped Release to 2026.2.4-2 (mirror and
+      this plan updated in lock-step). Rationale: (1) the post scriptlet is
+      now warn-and-continue — field evidence: dnf5 rolled back the WHOLE
+      transaction on a fetch failure in a consumer VM; the package must stay
+      installed and offline-installable. (2) fetch hardening in the helper:
+      curl retry 5 with retry-all-errors (field curl error 56 falls outside
+      the default transient set), resume via continue-at against the staged
+      partial, plus a stall guard; the pinned checksum remains the integrity
+      authority. (3) the missing-manual-page waiver now also covers the
+      ghost launcher. No facts other than the Release field changed —
+      download pins, targets, strategy, staging exclusions and the summary
+      all remain valid as recorded.
   verify:
     bundled_model_run1:
       status: failed # Phase 5 (rpm-build-verifier) — run 2026-11-04, BUNDLED-model run (historical; superseded by the Phase 4 downloader rework)
@@ -683,6 +696,93 @@ phase_notes:
         history. publish NOT run — Phase 6 stays gated on the
         operator's review of this verdict.
 
+    downloader_model_maint2:
+      status: complete # Phase 5 maintenance re-verify — 2026-11-04, rubymine-2026.2.4-2, PASS
+      overall_verdict: >-
+        PASS — maintenance release (-2) built SRPM AND binary RPM in
+        ALL THREE declared chroots via mock clean-chroot builds
+        (scripts/mock-build.sh), first attempt, no retries, no scrubs.
+        Warn-and-continue scriptlet, hardened fetch helper, and the
+        extended waiver all verified in the built artifacts.
+      deltas_verified: >-
+        (1) Warn-and-continue: rpm -qp --scripts on all three binaries
+        shows the post scriptlet running rubymine-fetch inside an
+        if-not guard with five loud stderr guidance lines and NO
+        exit-nonzero tail (implicit exit zero) — a fetch failure can
+        no longer fail the rpm transaction (DNF 5 rollback field
+        evidence addressed); the preun erase guard is unchanged.
+        (2) The deployed helper carries the hardened curl line
+        (--fail --location --continue-at - --retry 5 --retry-delay 5
+        --retry-all-errors --speed-limit 10240 --speed-time 60
+        --connect-timeout 30) against the stable base URL; URL and
+        sha256 constants untouched, so all six %check constant greps
+        stayed green in every chroot. (3) The header now waives the
+        missing-manual-page class for BOTH the fetch helper and the
+        ghost launcher link (waiver text verified in the staged
+        spec). (4) Release 2 with a two-entry changelog.
+      per_chroot: >-
+        fedora-44-x86_64: PASS — rubymine-2026.2.4-2.fc44 (SRPM 29037
+        B, binary 17428 B). almalinux+epel-10-x86_64: PASS —
+        rubymine-2026.2.4-2.el10 (SRPM 29158 B, binary 17484 B).
+        rocky+epel-10-x86_64: PASS — rubymine-2026.2.4-2.el10 (SRPM
+        29158 B, binary 17432 B). All six workspace copies
+        sha256-identical to the builder copies.
+      nvr_chain_and_content: >-
+        NVR complete everywhere: spec 2026.2.4 / 2 per dist -> SRPM
+        -2.fc44 and -2.el10 x2 -> binary -2.fc44 and -2.el10 x2
+        (x86_64, SOURCERPM chain intact). Requires: 42 non-rpmlib
+        entries per binary, IDENTICAL across chroots (full 36-entry
+        runtime map + curl tar gzip + shell scriptlet deps);
+        Recommends dbus git gtk3 libnotify zenity; ghosts
+        /opt/rubymine and /usr/bin/rubymine owned with 0755 root:root
+        metadata; desktop entry, %doc README, %license LICENSE
+        present; %check greps x6 + desktop-file-validate green in
+        every build.log.
+      rpmlint: >-
+        spec: 0 errors 0 warnings; SRPMs clean. Binaries: identical
+        profile across all three chroots; EVERY finding maps to the
+        header LINT WAIVER AND FIX SUMMARY and NO unwaived finding
+        remains: E no-binary, E explicit-lib-dependency x21, E
+        dir-or-file-in-opt, W desktopfile-without-binary, W
+        dangerous-command-in-preun, and BOTH W
+        no-manual-page-for-binary instances (rubymine and
+        rubymine-fetch — the former -1 advisory is now covered
+        in-header). name-repeated-in-summary, zero-perms-ghost,
+        non-executable-in-bin: absent.
+      release1_disposition: >-
+        Note: -1 was PUBLISHED by Phase 6 before this maintenance run
+        (COPR builds 11261082 fedora-44-x86_64 and 11261083
+        epel-10-x86_64; see phase_notes.publish). Local disposition:
+        the -2 filenames differ from -1, so the build-stage fetch
+        would have MIXED both sets in the results dirs, and the
+        builder results tree still held the -1 files — nothing
+        overwrote anything. Before the run the verifier ARCHIVED
+        rather than deleted: all six -1 artifacts, a copy of the -1
+        artifacts.yml manifest, plus the -1 success-run logs
+        (build.log/root.log/state.log, fetched fresh from the
+        builder) now live at results/rubymine/release-1-archive/
+        <chroot>/. The builder results tree was reset before the
+        build. Active results dirs hold exactly the -2 set; the
+        rendered artifacts.yml lists only -2. Local -1 loss was
+        declared acceptable — nothing was actually lost.
+      playbooks: >-
+        spec: '--tags spec' -> rc 0 (ok=10 changed=2 failed=0
+        skipped=0; the three reworked files staged — spec, fetch
+        helper, README; desktop + LICENSE unchanged; tarball
+        exclusion still effective, no payload on the builder).
+        build: '--tags build' -> rc 0 (ok=12 changed=3 failed=0
+        unreachable=0 skipped=0; chroots built in plan order
+        fedora-44, alma, rocky; artifact fetch + manifest write
+        green; mock-build.sh cleaned its tmp dirs on success — /tmp
+        clean). No chroot scrubs needed; no diagnostics installed
+        into any chroot.
+      gating: >-
+        publish NOT run by the verifier. Phase 6 for -2 stays gated on
+        the operator's review of this verdict. When cleared: submit
+        the fedora-44 SRPM for fedora-44-x86_64 and the epel-10 SRPM
+        from the almalinux+epel-10-x86_64 result dir (per
+        epel_srpm_source), same exclude-chroot discipline as the -1
+        publication.
   publish: # Phase 6 (rpm-repo-publisher) — COMPLETE 2026-11-04; primary runbook path used, no fallback needed
     status: complete
     invocation: >-

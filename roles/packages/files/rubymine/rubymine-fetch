@@ -11,7 +11,14 @@
 # root is safe and is the recovery path after a failed download: a
 # matching installed build skips the download entirely, an older or newer
 # installed tree is refreshed through a staging directory and a clean
-# directory swap.
+# directory swap, and a partial download is RESUMED across attempts
+# rather than restarted from zero (the checksum check of the completed
+# file is the integrity authority, which makes resume safe).
+#
+# Exit codes: nonzero on failure when run interactively. The package
+# post scriptlet deliberately swallows the code (warn-and-continue), so
+# one machine-side failure never rolls back the installed package -- but
+# scripts calling this helper directly still see the real code.
 
 set -eu
 
@@ -23,12 +30,14 @@ SOURCE_TOP="RubyMine-2026.2.4"
 DEST=/opt/rubymine
 NEW=/opt/rubymine.new
 OLD=/opt/rubymine.old
-TARBALL="$NEW/${SOURCE_TOP}.tar.gz"
+TARBALL="$NEW/${SOURCE_TOP}.staged-download.tar.gz"
+STAGE="$NEW/staged"
 
 die() {
     echo "rubymine-fetch: $*" >&2
-    echo "rubymine-fetch: the rubymine package is installed but not functional;" >&2
-    echo "rubymine-fetch: retry this command as root to fetch RubyMine." >&2
+    echo "rubymine-fetch: nothing has been changed on disk yet; the" >&2
+    echo "rubymine-fetch: staged partial download is kept for resume." >&2
+    echo "rubymine-fetch: retry this command as root to continue." >&2
     exit 1
 }
 
@@ -77,27 +86,54 @@ if installed_matches; then
     exit 0
 fi
 
-# Fetch into a staging tree, verify, then swap.
-rm -rf "$NEW"
-mkdir -p "$NEW" || die "cannot create the staging directory $NEW"
-trap 'rm -rf "$NEW"' EXIT
+# Fetch into the staging area. The staged tarball is deliberately KEPT
+# across failed attempts: the continue-at mode below resumes it. The
+# transfer always goes through the stable base URL so every attempt
+# receives a fresh redirect to the CDN -- the signed target URLs are
+# time-limited and must not be reused or cached. Only the extracted
+# staging tree of a failed attempt is discarded, by the exit trap below.
+mkdir -p "$NEW"
+rm -rf "$STAGE"
+mkdir -p "$STAGE" || die "cannot create the staged extraction directory $STAGE"
+trap 'rm -rf "$STAGE"' EXIT
 
-echo "rubymine-fetch: downloading RubyMine 2026.2.4 from JetBrains (about 1.1 GB)..."
+echo "rubymine-fetch: fetching RubyMine 2026.2.4 from JetBrains (about 1.1 GB; resumes a partial download if one is staged)..."
 
-curl -fL --retry 3 --connect-timeout 30 -o "$TARBALL" "$URL" \
-    || die "download from download.jetbrains.com failed"
+# Transfer hardening (field evidence: a transient TLS record failure on
+# the CDN redirect target killed the release-one fetch mid-transfer):
+#   --fail --location      keep an HTTP error from being saved as a file,
+#                          follow the signed redirect each attempt.
+#   --continue-at -        resume the staged partial; the checksum check
+#                          at the end stays the integrity authority.
+#   --retry 5              retry transient failures.
+#   --retry-all-errors     plain retry mode does not class a TLS record
+#                          error as transient in the curl line shipping
+#                          with the targets, so every error is retried.
+#   --retry-delay 5        pause between attempts, no exponential growth.
+#   --speed-limit with --speed-time   abort a stalled transfer (slower
+#                          than ten kilobytes per second for a minute)
+#                          into the retry path instead of hanging.
+curl --fail --location --continue-at - \
+    --retry 5 --retry-delay 5 --retry-all-errors \
+    --speed-limit 10240 --speed-time 60 \
+    --connect-timeout 30 \
+    -o "$TARBALL" "$URL" \
+    || die "download from download.jetbrains.com failed after retries"
 
 actual=$(sha256sum "$TARBALL" | cut -d' ' -f1)
 if [ "$actual" != "$SHA256" ]; then
+    # A resumed archive that fails its checksum is corrupt: drop it so
+    # the next attempt starts clean instead of resuming garbage.
+    rm -f "$TARBALL"
     die "checksum mismatch: expected $SHA256, got $actual -- not installing an unverified archive"
 fi
 
-tar -xzf "$TARBALL" -C "$NEW" --strip-components=1 \
+tar -xzf "$TARBALL" -C "$STAGE" --strip-components=1 \
     || die "cannot unpack the downloaded archive"
 
-grep -qx "$BUILD" "$NEW/build.txt" \
+grep -qx "$BUILD" "$STAGE/build.txt" \
     || die "the unpacked tree is not the pinned build $BUILD"
-[ -x "$NEW/bin/rubymine" ] || die "the unpacked tree has no runnable launcher"
+[ -x "$STAGE/bin/rubymine" ] || die "the unpacked tree has no runnable launcher"
 
 # Free the staged archive before the swap.
 rm -f "$TARBALL"
@@ -108,13 +144,14 @@ if [ -d "$DEST" ]; then
     rm -rf "$OLD"
     mv "$DEST" "$OLD" || die "cannot move the existing tree aside ($DEST to $OLD)"
 fi
-if ! mv "$NEW" "$DEST"; then
+if ! mv "$STAGE" "$DEST"; then
     if [ -d "$OLD" ]; then
         mv "$OLD" "$DEST"
     fi
     die "cannot move the new tree into place under /opt"
 fi
 rm -rf "$OLD"
+rm -rf "$NEW"
 
 integrate
 

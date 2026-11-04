@@ -33,7 +33,7 @@ packages_directories: "{{ builder_directories | default(['BUILD', 'RPMS', 'SOURC
 # --- Package identity ---
 rpm_pipeline__package_name: rubymine
 rpm_pipeline__version: "2026.2.4"
-rpm_pipeline__release: "1%{?dist}"
+rpm_pipeline__release: "2%{?dist}"
 rpm_pipeline__arch: x86_64 # ExclusiveArch x86_64 kept deliberately (install guard) — NOT noarch
 rpm_pipeline__summary: "Installer for the JetBrains IDE for Ruby and Rails"
 rpm_pipeline__license: MIT # SPDX; the downloaded IDE stays proprietary (JetBrains Tools User Agreement), accepted by the end user at fetch time
