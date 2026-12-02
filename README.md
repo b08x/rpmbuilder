@@ -7,10 +7,12 @@ A repo-agnostic Ansible Collection for RPM packaging, validation, offline source
 ```text
 .
 ├── galaxy.yml                     # Collection manifest (syncopated.rpmbuild)
+├── LICENSE                        # MIT license
 ├── meta/runtime.yml               # Minimum Ansible version (>=2.15.0)
 ├── execution-environment.yml      # Execution Environment v3 (Fedora Rawhide)
 ├── ansible-navigator.yml          # Navigator runner & volume mount defaults
 ├── ansible.cfg                    # Collection-aware paths and inventory
+├── .ansible-lint                  # Production profile lint rules
 ├── inventory/
 │   ├── hosts.yml                  # Target hosts (localhost, builder group)
 │   └── group_vars/all.yml         # Tier 1 global rpmbuild_* variables
@@ -88,7 +90,7 @@ All roles operate repo-agnostically using `rpmbuild_*` variables populated from 
 
 ### Tier 2: Role-Scoped Variables (`roles/<role>/defaults/main.yml`)
 
-Every role variable is prefixed with `<role>_` (`tooling_`, `scaffold_`, `validate_`, `vendor_`, `copr_`), includes `<role>_assert_enabled: true` for pre-flight validation in `tasks/assert.yml`, and provides `<role>_force: false` idempotency overrides. Registered task variables use `_<role>_*`.
+Every role variable is prefixed with `<role>_` (`tooling_`, `scaffold_`, `validate_`, `vendor_`, `copr_`), includes `<role>_assert_enabled: true` for pre-flight validation in `tasks/assert.yml`, and provides idempotency overrides (`<role>_force: false` for `scaffold`, `validate`, `vendor`, `copr`; `tooling_force_render: false` for `tooling`). Registered task variables use `_<role>_*`.
 
 ## Execution Environment v3
 
