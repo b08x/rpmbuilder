@@ -1,3 +1,5 @@
+**/.coverage
+.python-dev/
 # Python
 __pycache__/
 *.py[cod]
@@ -43,3 +45,4 @@ results/
 **/sources/*
 
 RubyMine-2026.2.4.tar.gz
+playbooks/*.json
