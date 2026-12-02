@@ -1,43 +1,15 @@
 ---
-- name: RPM Development Environment Setup
-  hosts: builder
-  become: true
-  gather_facts: true
-  vars:
-    build_host_user:
-      name: "{{ user.name | default(ansible_user_id) }}"
-      groups: ["mock"]
-      create_home: true
+- name: Verify containerized RPM tooling
+  ansible.builtin.import_playbook: playbooks/tooling.yml
 
-    mock_config:
-      enable_network: true
-      enable_bootstrap: true
-      use_host_resolv: false
-      cache_topdir: /var/cache/mock
-      root_cache_enable: true
-      yum_cache_enable: true
-      dnf_cache_enable: true
-      cleanup_on_success: true
-      cleanup_on_failure: false
+- name: Scaffold RPM packaging repository and specs
+  ansible.builtin.import_playbook: playbooks/scaffold.yml
 
-    packages_user: "{{ user.name | default(ansible_user_id) }}"
-    packages_create_directories: true
-    packages_setup_macros: true
-    packages_home_dir: "{{ user.home | default('/home/' + (packages_user | default(ansible_user_id))) }}"
-    packages_build_dir: "{{ packages_home_dir }}/rpmbuild"
-    packages_directories:
-      - BUILD
-      - RPMS
-      - SOURCES
-      - SPECS
-      - SRPMS
+- name: Validate RPM specs, invariants, and SRPM builds
+  ansible.builtin.import_playbook: playbooks/validate.yml
 
-    build_host_install_packages: true
-    build_host_setup_user: true
-    build_host_setup_mock: true
+- name: Bump specs and vendor offline sources
+  ansible.builtin.import_playbook: playbooks/vendor.yml
 
-  roles:
-    - role: build_host
-      tags: ["build_host"]
-    - role: packages
-      tags: ["packages"]
+- name: Manage COPR projects, packages, builds, and badges
+  ansible.builtin.import_playbook: playbooks/copr.yml

@@ -1,0 +1,19 @@
+---
+ansible-navigator:
+  execution-environment:
+    container-engine: podman
+    enabled: true
+    image: syncopated/rpmbuild-ee:dev
+    pull:
+      policy: missing
+    environment-variables:
+      set:
+        HOME: /tmp
+    volume-mounts:
+      - src: "${HOME}/.config/copr"
+        dest: "/tmp/.config/copr"
+        options: "ro,Z"
+      - src: "${RPMBUILD_REPO_DIR:-.}"
+        dest: "/app"
+        options: "z"
+  mode: stdout

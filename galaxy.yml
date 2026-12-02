@@ -1,0 +1,30 @@
+---
+namespace: syncopated
+name: rpmbuild
+version: 1.0.0
+readme: README.md
+authors:
+  - Syncopated
+description: Repo-agnostic Ansible collection for RPM packaging, validation, vendoring, and COPR publishing
+license:
+  - MIT
+tags:
+  - linux
+  - tools
+  - rpm
+  - rpmbuild
+  - fedora
+  - copr
+  - packaging
+  - containers
+repository: https://github.com/syncopated/rpmbuild
+dependencies:
+  containers.podman: ">=1.15.0"
+build_ignore:
+  - .git
+  - .ansible
+  - .venv
+  - goals
+  - results
+  - "*.tar.gz"
+  - __pycache__

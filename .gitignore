@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.pytest_cache/
 .venv/
 env/
 venv/
@@ -14,6 +15,7 @@ build/
 *.retry
 *.log
 .ansible/
+context/
 /tmp/
 
 # RPM Packaging & Mock Artifacts
