@@ -1,0 +1,32 @@
+---
+- name: Assert scaffold_repo_dir is defined and non-empty
+  ansible.builtin.assert:
+    that:
+      - scaffold_repo_dir is defined
+      - scaffold_repo_dir | length > 0
+    fail_msg: "scaffold_repo_dir (or rpmbuild_repo_dir) must be set to a non-empty directory path."
+
+- name: Stat target scaffold_repo_dir
+  ansible.builtin.stat:
+    path: "{{ scaffold_repo_dir }}"
+  register: _scaffold_repo_dir_stat_result
+
+- name: Assert scaffold_repo_dir exists and is a directory
+  ansible.builtin.assert:
+    that:
+      - _scaffold_repo_dir_stat_result.stat.exists
+      - _scaffold_repo_dir_stat_result.stat.isdir
+    fail_msg: "scaffold_repo_dir '{{ scaffold_repo_dir }}' does not exist or is not a directory."
+
+- name: Assert scaffold_package_kind is in allowed template kinds
+  ansible.builtin.assert:
+    that:
+      - scaffold_package_kind in scaffold_template_kinds
+    fail_msg: "scaffold_package_kind '{{ scaffold_package_kind }}' must be one of {{ scaffold_template_kinds }}."
+
+- name: Assert scaffold_package_name is valid when creating a package
+  ansible.builtin.assert:
+    that:
+      - scaffold_package_name is match('^[a-zA-Z0-9][a-zA-Z0-9._+-]*$')
+    fail_msg: "scaffold_package_name '{{ scaffold_package_name }}' must be a valid RPM package name."
+  when: scaffold_package_name | default('') | length > 0

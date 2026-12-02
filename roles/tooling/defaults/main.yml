@@ -1,0 +1,60 @@
+---
+tooling_assert_enabled: true
+tooling_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+tooling_ee_image: "syncopated/rpmbuild-ee:dev"
+tooling_ee_base_image: "registry.fedoraproject.org/fedora:rawhide"
+tooling_container_engine: "podman"
+tooling_verify_ee: true
+tooling_render_compose: false
+tooling_force_render: false
+tooling_compose_name: "{{ (tooling_repo_dir | basename) | default('rpmbuild', true) }}"
+tooling_mock_escape_enabled: false
+tooling_mock_chroot: "fedora-rawhide-x86_64"
+tooling_mock_srpm_path: ""
+
+tooling_ee_packages:
+  - copr-cli
+  - rpkg
+  - rpmdevtools
+  - rpmlint
+  - mock
+  - git
+  - make
+  - curl
+  - pyproject-rpm-macros
+  - cargo-rpm-macros
+  - python3-specfile
+  - golang
+  - cargo
+  - rust-packaging
+  - go-vendor-tools
+
+tooling_template_files:
+  - src: Containerfile.j2
+    dest: Containerfile
+  - src: compose.yml.j2
+    dest: compose.yml
+
+tooling_mock_podman_argv:
+  - "{{ tooling_container_engine }}"
+  - run
+  - --rm
+  - --privileged
+  - --cap-add=CAP_SYS_ADMIN
+  - -w
+  - /app
+  - -e
+  - HOME=/tmp
+  - -v
+  - "{{ tooling_repo_dir }}:/app:z"
+  - -v
+  - "{{ lookup('env', 'HOME') }}/.config/copr:/tmp/.config/copr:ro,Z"
+  - "{{ tooling_ee_image }}"
+  - mock
+  - --isolation=simple
+  - --rebuild
+  - --no-bootstrap-chroot
+  - --enable-network
+  - -r
+  - "{{ tooling_mock_chroot }}"
+  - "{{ tooling_mock_srpm_path }}"

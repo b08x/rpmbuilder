@@ -1,0 +1,8 @@
+---
+- name: Vendor offline sources for target package
+  syncopated.rpmbuild.rpm_vendor:
+    repo_dir: "{{ vendor_repo_dir }}"
+    package: "{{ vendor_package_name }}"
+    force: "{{ vendor_force | bool }}"
+  when: vendor_package_name | default('') | length > 0
+  register: _vendor_sources_result

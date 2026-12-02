@@ -1,0 +1,17 @@
+---
+- name: Ensure repository scaffold directories exist
+  ansible.builtin.file:
+    path: "{{ scaffold_repo_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ scaffold_repo_dirs }}"
+
+- name: Render repository files and CI workflows from templates
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ scaffold_repo_dir }}/{{ item.dest }}"
+    mode: "{{ item.mode }}"
+    backup: true
+  loop: "{{ scaffold_repo_files }}"
+  when: scaffold_force | bool or not (scaffold_repo_dir ~ '/' ~ item.dest) is file
+  register: _scaffold_repo_files_result

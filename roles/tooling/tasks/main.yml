@@ -1,0 +1,20 @@
+---
+- name: Run pre-flight assertions for tooling role
+  ansible.builtin.import_tasks: assert.yml
+  when: tooling_assert_enabled | default(true) | bool
+  tags:
+    - tooling
+    - assert
+
+- name: Verify container runtime and EE image availability
+  ansible.builtin.import_tasks: container.yml
+  tags:
+    - tooling
+    - container
+
+- name: Run opt-in privileged mock escape-hatch build
+  ansible.builtin.import_tasks: mock_escape.yml
+  when: tooling_mock_escape_enabled | default(false) | bool
+  tags:
+    - tooling
+    - mock-escape

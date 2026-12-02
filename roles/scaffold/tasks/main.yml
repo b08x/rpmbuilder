@@ -1,0 +1,21 @@
+---
+- name: Run scaffold pre-flight assertions
+  ansible.builtin.import_tasks: assert.yml
+  when: scaffold_assert_enabled | default(true) | bool
+  tags:
+    - scaffold
+    - assert
+
+- name: Sync repository scaffolding and CI workflow files
+  ansible.builtin.import_tasks: repo_files.yml
+  when: scaffold_sync_repo_files | default(true) | bool
+  tags:
+    - scaffold
+    - repo-files
+
+- name: Scaffold new package spec from template
+  ansible.builtin.import_tasks: new_package.yml
+  when: scaffold_package_name | default('') | length > 0
+  tags:
+    - scaffold
+    - new-package

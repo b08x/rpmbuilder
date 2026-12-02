@@ -1,0 +1,45 @@
+# Nerd Fonts prebuilt family: patched .ttf set straight from a
+# ryanoasis/nerd-fonts release tarball (patching at build time would drag
+# fontforge plus the original font sources for zero gain).
+# Per family: set Source0 to the release tarball and Source1 to the ORIGINAL
+# font license under patched-fonts/<Family>/ in the nerd-fonts repo (the
+# release tarballs ship .ttf files only, no license).
+%define debug_package %{nil}
+
+Name:           {{ scaffold_package_name }}
+Version:        {{ scaffold_package_vars.version | default('0.1.0', true) }}
+Release:        1%{?dist}
+Summary:        {{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' Nerd Font', true) }}
+BuildArch:      noarch
+
+License:        {{ scaffold_package_vars.license | default('OFL-1.1', true) }}
+URL:            {{ scaffold_package_vars.url | default('https://github.com/ryanoasis/nerd-fonts', true) }}
+Source0:        {{ scaffold_package_vars.source0 | default('%{url}/releases/download/v%{version}/' ~ scaffold_package_name ~ '.tar.xz', true) }}
+Source1:        {{ scaffold_package_vars.source1 | default('%{url}/raw/v%{version}/LICENSE', true) }}
+
+# %%_fontbasedir lives in fonts-srpm-macros
+BuildRequires:  fonts-srpm-macros
+Requires:       fontpackages-filesystem
+
+%description
+{{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' Nerd Font', true) }}
+
+%prep
+# flat tarball (no top dir): -c creates the dir, -a 0 extracts into it
+%setup -T -q -c -a 0 -n %{name}-%{version}
+cp -a %{SOURCE1} LICENSE
+
+%build
+
+%install
+install -m 0755 -d %{buildroot}%{_fontbasedir}/%{name}
+install -m 0644 -p *.ttf %{buildroot}%{_fontbasedir}/%{name}/
+
+%files
+%license LICENSE
+%dir %{_fontbasedir}/%{name}
+%{_fontbasedir}/%{name}/*.ttf
+
+%changelog
+* {{ scaffold_package_vars.date | default('%a %b %d %Y' | strftime, true) }} {{ scaffold_package_vars.packager | default(scaffold_packager | default('Packager <packager@example.com>', true), true) }} - {{ scaffold_package_vars.version | default('0.1.0', true) }}-1
+- Initial package

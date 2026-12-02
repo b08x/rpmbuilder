@@ -1,0 +1,28 @@
+---
+# Managed by syncopated.rpmbuild.tooling
+name: {{ tooling_compose_name }}
+
+services:
+  tooling:
+    build: .
+    image: {{ tooling_ee_image }}
+    user: "0:0"
+    working_dir: /app
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/app:z
+      - ${HOME}/.config/copr:/tmp/.config/copr:ro,Z
+
+  mock:
+    image: {{ tooling_ee_image }}
+    user: "0:0"
+    working_dir: /app
+    environment:
+      HOME: /tmp
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+    volumes:
+      - .:/app:z
+      - ${HOME}/.config/copr:/tmp/.config/copr:ro,Z

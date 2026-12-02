@@ -1,0 +1,8 @@
+# Managed by syncopated.rpmbuild.tooling
+FROM {{ tooling_ee_base_image }}
+
+RUN dnf -y --nodocs --setopt=install_weak_deps=0 install \
+      {{ tooling_ee_packages | join(' ') }} \
+    && dnf -y clean all
+
+WORKDIR /app

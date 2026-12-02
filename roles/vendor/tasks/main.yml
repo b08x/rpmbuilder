@@ -1,0 +1,21 @@
+---
+- name: Run vendor pre-flight assertions
+  ansible.builtin.import_tasks: assert.yml
+  when: vendor_assert_enabled | default(true) | bool
+  tags:
+    - vendor
+    - assert
+
+- name: Bump package spec version and changelog
+  ansible.builtin.import_tasks: bump.yml
+  when: vendor_bump_enabled | default(false) | bool
+  tags:
+    - vendor
+    - bump
+
+- name: Vendor offline package sources
+  ansible.builtin.import_tasks: vendor.yml
+  when: vendor_sources_enabled | default(true) | bool
+  tags:
+    - vendor
+    - vendor-sources

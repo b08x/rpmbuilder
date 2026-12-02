@@ -1,0 +1,9 @@
+---
+- name: Bump RPM spec files and vendor package sources
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: vendor
+      tags:
+        - vendor

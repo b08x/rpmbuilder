@@ -1,0 +1,35 @@
+---
+- name: Run pre-flight assertions for validate role
+  ansible.builtin.import_tasks: assert.yml
+  when: validate_assert_enabled | default(true) | bool
+  tags:
+    - validate
+    - assert
+
+- name: Run per-spec rpmlint validation
+  ansible.builtin.import_tasks: lint.yml
+  when: validate_run_lint | default(true) | bool
+  tags:
+    - validate
+    - lint
+
+- name: Run repository and package invariant checks
+  ansible.builtin.import_tasks: invariants.yml
+  when: validate_run_invariants | default(true) | bool
+  tags:
+    - validate
+    - invariants
+
+- name: Build SRPMs via COPR Makefile contract
+  ansible.builtin.import_tasks: srpm.yml
+  when: validate_build_srpm | default(false) | bool
+  tags:
+    - validate
+    - srpm
+
+- name: Prune unreferenced source archives
+  ansible.builtin.import_tasks: prune.yml
+  when: validate_prune_sources | default(false) | bool
+  tags:
+    - validate
+    - prune

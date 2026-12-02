@@ -1,0 +1,39 @@
+---
+- name: Check container runtime availability
+  ansible.builtin.command:
+    cmd: "{{ tooling_container_engine }} --version"
+  register: _tooling_podman_info_result
+  changed_when: false
+  check_mode: false
+
+- name: Inspect configured EE image availability
+  containers.podman.podman_image_info:
+    name:
+      - "{{ tooling_ee_image }}"
+  register: _tooling_ee_inspect_result
+
+- name: Assert configured EE image is present locally
+  ansible.builtin.assert:
+    that:
+      - _tooling_ee_inspect_result.images | length > 0
+    fail_msg: "EE image {{ tooling_ee_image }} not found locally; build it with ansible-builder"
+    quiet: true
+  when: tooling_verify_ee | default(true) | bool
+
+- name: Stat existing Containerfile and compose.yml
+  ansible.builtin.stat:
+    path: "{{ tooling_repo_dir }}/{{ item.dest }}"
+  loop: "{{ tooling_template_files }}"
+  register: _tooling_compose_stat_result
+  when: tooling_render_compose | default(false) | bool
+
+- name: Render repo-local Containerfile and compose.yml
+  ansible.builtin.template:
+    src: "{{ item.item.src }}"
+    dest: "{{ tooling_repo_dir }}/{{ item.item.dest }}"
+    mode: "0644"
+    backup: true
+  loop: "{{ _tooling_compose_stat_result.results | default([]) }}"
+  when:
+    - tooling_render_compose | default(false) | bool
+    - (tooling_force_render | default(false) | bool) or not item.stat.exists

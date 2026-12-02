@@ -1,0 +1,40 @@
+# vinceliuice-style icon theme (Tela/Qogir/WhiteSur/Colloid...): upstream
+# install.sh assembles the theme from src/ + links/ (recoloring variants on
+# the fly), the install section just runs it with -d into the buildroot.
+# Upstream tags are dates: kept raw in the tag macro (Source0 references it);
+# Version is the sanitized form and bump.sh keeps both in sync.
+%define debug_package %{nil}
+%global tag    {{ scaffold_package_vars.tag | default('%{version}', true) }}
+
+Name:           {{ scaffold_package_name }}
+Version:        {{ scaffold_package_vars.version | default('0.1.0', true) }}
+Release:        1%{?dist}
+Summary:        {{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' icon theme', true) }}
+BuildArch:      noarch
+
+License:        {{ scaffold_package_vars.license | default('GPL-3.0-or-later', true) }}
+URL:            {{ scaffold_package_vars.url | default('https://github.com/' ~ (scaffold_git_owner | default('example', true)) ~ '/' ~ scaffold_package_name, true) }}
+Source0:        {{ scaffold_package_vars.source0 | default('%{url}/archive/refs/tags/%{tag}.tar.gz', true) }}
+
+%description
+{{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' icon theme', true) }}
+
+%prep
+%setup -q -n {{ scaffold_package_vars.payload_dir | default(scaffold_package_name, true) }}-%{tag}
+
+%build
+
+%install
+# install.sh calls gtk-update-icon-cache (absent from the buildroot; caches
+# are rpm file triggers on user systems) and Qogir refuses a missing dest.
+sed -i '/gtk-update-icon-cache/d' install.sh
+mkdir -p %{buildroot}%{_datadir}/icons
+./install.sh -d %{buildroot}%{_datadir}/icons
+
+%files
+%license {{ scaffold_package_vars.licensefile | default('LICENSE', true) }}
+%{_datadir}/icons/{{ scaffold_package_vars.themeprefix | default(scaffold_package_name, true) }}*
+
+%changelog
+* {{ scaffold_package_vars.date | default('%a %b %d %Y' | strftime, true) }} {{ scaffold_package_vars.packager | default(scaffold_packager | default('Packager <packager@example.com>', true), true) }} - {{ scaffold_package_vars.version | default('0.1.0', true) }}-1
+- Initial package

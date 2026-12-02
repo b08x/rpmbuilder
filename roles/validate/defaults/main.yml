@@ -1,0 +1,10 @@
+---
+validate_assert_enabled: true
+validate_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+validate_packages: []
+validate_run_lint: true
+validate_run_invariants: true
+validate_build_srpm: false
+validate_prune_sources: false
+validate_srpm_out_dir: /tmp/srpm
+validate_force: false

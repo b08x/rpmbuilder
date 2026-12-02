@@ -1,0 +1,49 @@
+---
+scaffold_assert_enabled: true
+scaffold_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+scaffold_sync_repo_files: true
+scaffold_package_name: ""
+scaffold_package_kind: bin
+scaffold_copr_owner: "{{ rpmbuild_copr_owner | default('', true) }}"
+scaffold_copr_project: "{{ rpmbuild_copr_project | default('', true) }}"
+scaffold_git_owner: "{{ rpmbuild_git_owner | default('', true) }}"
+scaffold_git_repo: "{{ rpmbuild_git_repo | default('', true) }}"
+scaffold_packager: "{{ rpmbuild_packager | default('', true) }}"
+scaffold_force: false
+scaffold_package_vars: {}
+
+scaffold_template_kinds:
+  - bin
+  - bun
+  - electron
+  - fish-plugin
+  - font
+  - go
+  - icon-theme
+  - nerd-fonts
+  - python
+  - rust
+  - source
+  - wallpaper
+
+scaffold_repo_dirs:
+  - .copr
+  - .githooks
+  - .github/workflows
+
+scaffold_repo_files:
+  - src: .copr/Makefile.j2
+    dest: .copr/Makefile
+    mode: "0644"
+  - src: .githooks/pre-commit.j2
+    dest: .githooks/pre-commit
+    mode: "0755"
+  - src: .github/workflows/validate.yml.j2
+    dest: .github/workflows/validate.yml
+    mode: "0644"
+  - src: .github/workflows/autoupdate.yml.j2
+    dest: .github/workflows/autoupdate.yml
+    mode: "0644"
+  - src: .github/workflows/badges.yml.j2
+    dest: .github/workflows/badges.yml
+    mode: "0644"

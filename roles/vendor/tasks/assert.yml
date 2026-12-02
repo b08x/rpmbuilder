@@ -1,0 +1,33 @@
+---
+- name: Assert vendor_repo_dir is defined and non-empty
+  ansible.builtin.assert:
+    that:
+      - vendor_repo_dir is defined
+      - vendor_repo_dir | length > 0
+    fail_msg: "vendor_repo_dir (or rpmbuild_repo_dir) must be set to a non-empty directory path."
+
+- name: Stat target vendor_repo_dir
+  ansible.builtin.stat:
+    path: "{{ vendor_repo_dir }}"
+  register: _vendor_repo_dir_stat_result
+
+- name: Assert vendor_repo_dir exists and is a directory
+  ansible.builtin.assert:
+    that:
+      - _vendor_repo_dir_stat_result.stat.exists
+      - _vendor_repo_dir_stat_result.stat.isdir
+    fail_msg: "vendor_repo_dir '{{ vendor_repo_dir }}' does not exist or is not a directory."
+
+- name: Assert vendor_package_name is valid when provided
+  ansible.builtin.assert:
+    that:
+      - vendor_package_name is match('^[a-zA-Z0-9][a-zA-Z0-9._+-]*$')
+    fail_msg: "vendor_package_name '{{ vendor_package_name }}' must be a valid RPM package name."
+  when: vendor_package_name | default('') | length > 0
+
+- name: Assert vendor_version is non-empty when bump is enabled
+  ansible.builtin.assert:
+    that:
+      - vendor_version | default('') | length > 0
+    fail_msg: "vendor_version must be non-empty when vendor_bump_enabled is true."
+  when: vendor_bump_enabled | default(false) | bool

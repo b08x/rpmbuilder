@@ -1,0 +1,9 @@
+---
+- name: Scaffold RPM packaging repository and spec files
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: scaffold
+      tags:
+        - scaffold

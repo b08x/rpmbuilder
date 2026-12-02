@@ -1,0 +1,9 @@
+---
+- name: Validate RPM specs, package invariants, SRPM builds, and source pruning
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: validate
+      tags:
+        - validate

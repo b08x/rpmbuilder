@@ -1,0 +1,9 @@
+---
+- name: Register or update SCM packages in COPR
+  syncopated.rpmbuild.copr_package:
+    owner: "{{ copr_owner }}"
+    project: "{{ copr_project }}"
+    package: "{{ item }}"
+    clone_url: "{{ copr_clone_url }}"
+  loop: "{{ copr_packages }}"
+  register: _copr_package_result

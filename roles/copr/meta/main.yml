@@ -1,0 +1,22 @@
+---
+dependencies: []
+
+galaxy_info:
+  author: Syncopated
+  description: Manage COPR projects, SCM packages, builds, pruning, and status badges
+  company: ""
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Fedora
+      versions:
+        - "all"
+    - name: EL
+      versions:
+        - "10"
+  galaxy_tags:
+    - copr
+    - rpm
+    - rpmbuild
+    - fedora
+    - packaging

@@ -1,0 +1,9 @@
+---
+- name: Manage containerized RPM tooling and opt-in mock escape-hatch
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: tooling
+      tags:
+        - tooling

@@ -1,0 +1,42 @@
+---
+- name: Run pre-flight assertions for copr role
+  ansible.builtin.import_tasks: assert.yml
+  when: copr_assert_enabled | default(true) | bool
+  tags:
+    - copr
+    - assert
+
+- name: Setup or update COPR project and chroots
+  ansible.builtin.import_tasks: project.yml
+  when: copr_setup_project | default(false) | bool
+  tags:
+    - copr
+    - project
+
+- name: Register or update SCM packages in COPR
+  ansible.builtin.import_tasks: package.yml
+  when: copr_sync_packages | default(false) | bool
+  tags:
+    - copr
+    - package
+
+- name: Trigger and optionally watch COPR package builds
+  ansible.builtin.import_tasks: build.yml
+  when: copr_trigger_build | default(false) | bool
+  tags:
+    - copr
+    - build
+
+- name: Prune old COPR builds
+  ansible.builtin.import_tasks: prune.yml
+  when: copr_prune_builds | default(false) | bool
+  tags:
+    - copr
+    - prune
+
+- name: Update COPR shields.io badge JSONs and README blocks
+  ansible.builtin.import_tasks: badges.yml
+  when: copr_update_badges | default(false) | bool
+  tags:
+    - copr
+    - badges

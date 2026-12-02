@@ -1,0 +1,14 @@
+---
+- name: Assert target SRPM path is defined for mock escape-hatch
+  ansible.builtin.assert:
+    that:
+      - tooling_mock_srpm_path | length > 0
+      - tooling_mock_chroot | length > 0
+    fail_msg: "tooling_mock_srpm_path and tooling_mock_chroot are required for mock escape-hatch"
+    quiet: true
+
+- name: Run privileged mock rebuild in isolated container
+  ansible.builtin.command:
+    argv: "{{ tooling_mock_podman_argv }}"
+  register: _tooling_mock_build_result
+  changed_when: _tooling_mock_build_result.rc == 0

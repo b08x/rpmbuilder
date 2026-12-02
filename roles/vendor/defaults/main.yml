@@ -1,0 +1,9 @@
+---
+vendor_assert_enabled: true
+vendor_repo_dir: "{{ rpmbuild_repo_dir }}"
+vendor_package_name: ""
+vendor_version: ""
+vendor_packager: ""
+vendor_bump_enabled: false
+vendor_sources_enabled: true
+vendor_force: false

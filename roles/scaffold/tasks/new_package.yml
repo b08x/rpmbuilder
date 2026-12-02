@@ -1,0 +1,15 @@
+---
+- name: Ensure package directory exists
+  ansible.builtin.file:
+    path: "{{ scaffold_repo_dir }}/packages/{{ scaffold_package_name }}"
+    state: directory
+    mode: "0755"
+
+- name: Render package spec from template
+  ansible.builtin.template:
+    src: "{{ scaffold_package_kind }}.spec.j2"
+    dest: "{{ scaffold_repo_dir }}/packages/{{ scaffold_package_name }}/{{ scaffold_package_name }}.spec"
+    mode: "0644"
+    backup: true
+  when: scaffold_force | bool or not (scaffold_repo_dir ~ '/packages/' ~ scaffold_package_name ~ '/' ~ scaffold_package_name ~ '.spec') is file
+  register: _scaffold_new_package_result

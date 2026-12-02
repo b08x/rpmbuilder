@@ -1,0 +1,84 @@
+# Bun-compiled standalone binary; stripping corrupts its embedded app data.
+%define debug_package %{nil}
+%global __strip /bin/true
+
+%ifarch x86_64
+%global a x64
+%global buna x64
+%elifarch aarch64
+%global a arm64
+%global buna aarch64
+%endif
+
+ExclusiveArch:  x86_64 aarch64
+
+Name:           {{ scaffold_package_name }}
+Version:        {{ scaffold_package_vars.version | default('0.1.0', true) }}
+Release:        1%{?dist}
+Summary:        {{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' package', true) }}
+
+License:        {{ scaffold_package_vars.license | default('MIT', true) }}
+URL:            {{ scaffold_package_vars.url | default('https://github.com/' ~ (scaffold_git_owner | default('example', true)) ~ '/' ~ scaffold_package_name, true) }}
+Source0:        {{ scaffold_package_vars.source0 | default('%{url}/archive/refs/tags/v%{version}.tar.gz', true) }}
+Source1:        https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip
+Source2:        https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip
+# Pin a bun version in the URLs above if latest ever breaks the build
+
+BuildRequires:  gcc-c++
+BuildRequires:  make
+BuildRequires:  python3
+BuildRequires:  nodejs-npm
+BuildRequires:  unzip
+
+%description
+{{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' package', true) }}
+
+%prep
+%autosetup -p1
+%ifarch x86_64
+unzip -q %{SOURCE1}
+%else
+unzip -q %{SOURCE2}
+%endif
+chmod +x bun-linux-%{buna}/bun
+
+%build
+BUN=%{_builddir}/%{name}-%{version}/bun-linux-%{buna}/bun
+# Writable npm prefix (npm -g hits EACCES in /usr) + toolchain in PATH for
+# postinstall scripts calling bare names
+export npm_config_prefix=%{_builddir}/.npm-global
+export PATH=$(dirname "$BUN"):%{_builddir}/.npm-global/bin:$PATH
+npm install -g node-gyp
+
+"$BUN" install
+{{ scaffold_package_vars.build_cmd | default('"$BUN" build --compile src/index.ts --outfile ' ~ scaffold_package_name, true) }}
+
+%install
+BIN={{ scaffold_package_vars.build_output | default(scaffold_package_name, true) }}
+install -Dpm755 "$BIN" %{buildroot}%{_bindir}/{{ scaffold_package_name }}
+
+# Optional: shell completions (drop what the binary does not generate)
+{{ scaffold_package_name }} --completions bash > {{ scaffold_package_name }}.bash
+{{ scaffold_package_name }} --completions zsh  > _{{ scaffold_package_name }}
+{{ scaffold_package_name }} --completions fish > {{ scaffold_package_name }}.fish
+install -Dpm644 {{ scaffold_package_name }}.bash %{buildroot}%{bash_completions_dir}/{{ scaffold_package_name }}
+install -Dpm644 _{{ scaffold_package_name }}     %{buildroot}%{zsh_completions_dir}/_{{ scaffold_package_name }}
+install -Dpm644 {{ scaffold_package_name }}.fish %{buildroot}%{fish_completions_dir}/{{ scaffold_package_name }}.fish
+
+%check
+%{buildroot}%{_bindir}/{{ scaffold_package_name }} --version
+
+%files
+%license LICENSE
+%{_bindir}/{{ scaffold_package_name }}
+%{bash_completions_dir}/{{ scaffold_package_name }}
+%dir %{_datadir}/zsh
+%dir %{_datadir}/zsh/site-functions
+%{zsh_completions_dir}/_{{ scaffold_package_name }}
+%dir %{_datadir}/fish
+%dir %{_datadir}/fish/vendor_completions.d
+%{fish_completions_dir}/{{ scaffold_package_name }}.fish
+
+%changelog
+* {{ scaffold_package_vars.date | default('%a %b %d %Y' | strftime, true) }} {{ scaffold_package_vars.packager | default(scaffold_packager | default('Packager <packager@example.com>', true), true) }} - {{ scaffold_package_vars.version | default('0.1.0', true) }}-1
+- Initial package

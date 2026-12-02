@@ -1,0 +1,70 @@
+---
+- name: Assert copr_arches is a non-empty list
+  ansible.builtin.assert:
+    that:
+      - copr_arches is sequence
+      - copr_arches is not string
+      - copr_arches | length > 0
+    fail_msg: "copr_arches must be a non-empty list of architectures"
+    quiet: true
+
+- name: Assert copr_owner and copr_project are set when COPR operations are enabled
+  ansible.builtin.assert:
+    that:
+      - copr_owner | default('') | length > 0
+      - copr_project | default('') | length > 0
+    fail_msg: "copr_owner and copr_project must be non-empty when COPR operations are enabled"
+    quiet: true
+  when: >-
+    (copr_setup_project | bool) or
+    (copr_sync_packages | bool) or
+    (copr_trigger_build | bool) or
+    (copr_prune_builds | bool) or
+    (copr_update_badges | bool)
+
+- name: Assert copr_packages and git owner/repo are set for package sync or build
+  ansible.builtin.assert:
+    that:
+      - copr_packages is sequence
+      - copr_packages is not string
+      - copr_packages | length > 0
+      - not (copr_sync_packages | bool) or (copr_git_owner | default('') | length > 0 and copr_git_repo | default('') | length > 0)
+    fail_msg: "copr_packages (and copr_git_owner/copr_git_repo for sync) must be set"
+    quiet: true
+  when: (copr_sync_packages | bool) or (copr_trigger_build | bool)
+
+- name: Stat COPR client config file
+  ansible.builtin.stat:
+    path: "{{ copr_config_path }}"
+  register: _copr_config_stat_result
+  when: >-
+    (copr_setup_project | bool) or
+    (copr_sync_packages | bool) or
+    (copr_trigger_build | bool) or
+    (copr_prune_builds | bool) or
+    (copr_update_badges | bool)
+
+- name: Assert COPR client config file exists
+  ansible.builtin.assert:
+    that:
+      - _copr_config_stat_result.stat.exists
+      - _copr_config_stat_result.stat.isreg
+    fail_msg: "COPR config file not found at {{ copr_config_path }}"
+    quiet: true
+  when: _copr_config_stat_result is not skipped
+
+- name: Stat target copr_repo_dir for badge updates
+  ansible.builtin.stat:
+    path: "{{ copr_repo_dir }}"
+  register: _copr_repo_stat_result
+  when: copr_update_badges | bool
+
+- name: Assert copr_repo_dir exists and is a directory
+  ansible.builtin.assert:
+    that:
+      - copr_repo_dir | default('') | length > 0
+      - _copr_repo_stat_result.stat.exists
+      - _copr_repo_stat_result.stat.isdir
+    fail_msg: "copr_repo_dir must exist and be a directory: {{ copr_repo_dir }}"
+    quiet: true
+  when: copr_update_badges | bool

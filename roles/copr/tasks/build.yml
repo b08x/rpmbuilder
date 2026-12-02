@@ -1,0 +1,9 @@
+---
+- name: Trigger and optionally watch COPR package builds
+  syncopated.rpmbuild.copr_package:
+    owner: "{{ copr_owner }}"
+    project: "{{ copr_project }}"
+    package: "{{ item }}"
+    state: "{{ 'watched' if (copr_watch_build | bool) else 'built' }}"
+  loop: "{{ copr_packages }}"
+  register: _copr_build_result

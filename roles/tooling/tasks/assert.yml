@@ -1,0 +1,40 @@
+---
+- name: Assert required tooling variables are non-empty
+  ansible.builtin.assert:
+    that:
+      - tooling_repo_dir is defined
+      - tooling_repo_dir | length > 0
+      - tooling_ee_image is defined
+      - tooling_ee_image | length > 0
+    fail_msg: "tooling_repo_dir and tooling_ee_image must be non-empty"
+    quiet: true
+
+- name: Stat target repository directory
+  ansible.builtin.stat:
+    path: "{{ tooling_repo_dir }}"
+  register: _tooling_repo_stat_result
+
+- name: Assert target repository directory exists
+  ansible.builtin.assert:
+    that:
+      - _tooling_repo_stat_result.stat.exists
+      - _tooling_repo_stat_result.stat.isdir
+    fail_msg: "tooling_repo_dir must exist and be a directory: {{ tooling_repo_dir }}"
+    quiet: true
+
+- name: Verify podman binary availability when container operations are enabled
+  ansible.builtin.command:
+    cmd: "{{ tooling_container_engine }} --version"
+  register: _tooling_podman_check_result
+  changed_when: false
+  check_mode: false
+  when: (tooling_render_compose | default(false) | bool) or (tooling_mock_escape_enabled | default(false) | bool)
+
+- name: Assert mock escape-hatch parameters when enabled
+  ansible.builtin.assert:
+    that:
+      - tooling_mock_chroot | length > 0
+      - tooling_mock_srpm_path | length > 0
+    fail_msg: "tooling_mock_chroot and tooling_mock_srpm_path must be set when tooling_mock_escape_enabled is true"
+    quiet: true
+  when: tooling_mock_escape_enabled | default(false) | bool

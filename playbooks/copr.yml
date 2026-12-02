@@ -1,0 +1,9 @@
+---
+- name: Manage COPR projects, SCM packages, builds, pruning, and status badges
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - role: copr
+      tags:
+        - copr

@@ -1,0 +1,9 @@
+---
+- name: Bump RPM spec version, release, and changelog
+  syncopated.rpmbuild.rpm_bump:
+    repo_dir: "{{ vendor_repo_dir }}"
+    package: "{{ vendor_package_name }}"
+    version: "{{ vendor_version }}"
+    packager: "{{ vendor_packager }}"
+  when: vendor_package_name | default('') | length > 0
+  register: _vendor_bump_result

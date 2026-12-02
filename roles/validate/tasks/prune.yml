@@ -1,0 +1,6 @@
+---
+- name: Prune unreferenced source archives and phantom directories
+  syncopated.rpmbuild.rpm_prune_sources:
+    repo_dir: "{{ validate_repo_dir }}"
+    packages: "{{ validate_packages }}"
+  register: _validate_prune_result

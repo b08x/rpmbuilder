@@ -1,0 +1,83 @@
+# Electron payload: stripping corrupts the embedded snapshot; rpm 6 also
+# fails on the empty debugsource list — see AGENTS.md
+%define debug_package %{nil}
+%global __strip /bin/true
+
+# Bundled Electron must not leak into rpm provides/requires
+%global __provides_exclude_from ^%{_libdir}/{{ scaffold_package_name }}/.*$
+%global __requires_exclude_from ^%{_libdir}/{{ scaffold_package_name }}/.*$
+
+%ifarch x86_64
+%global rpmarch x86_64
+%elifarch aarch64
+%global rpmarch aarch64
+%endif
+
+ExclusiveArch:  x86_64 aarch64
+
+Name:           {{ scaffold_package_name }}
+Version:        {{ scaffold_package_vars.version | default('0.1.0', true) }}
+Release:        1%{?dist}
+Summary:        {{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' package', true) }}
+
+License:        {{ scaffold_package_vars.license | default('MIT', true) }}
+URL:            {{ scaffold_package_vars.url | default('https://github.com/' ~ (scaffold_git_owner | default('example', true)) ~ '/' ~ scaffold_package_name, true) }}
+Source0:        {{ scaffold_package_vars.source0 | default('%{url}/releases/download/v%{version}/' ~ scaffold_package_name ~ '-x86_64.tar.gz', true) }}
+Source1:        {{ scaffold_package_vars.source1 | default('%{url}/releases/download/v%{version}/' ~ scaffold_package_name ~ '-aarch64.tar.gz', true) }}
+Source2:        LICENSE
+
+BuildRequires:  bsdtar
+BuildRequires:  desktop-file-utils
+
+Requires:       gtk3
+Requires:       nss
+Requires:       libsecret
+Requires:       alsa-lib
+
+%description
+{{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' package', true) }}
+
+%prep
+%setup -T -q -c
+%ifarch x86_64
+bsdtar -xf %{SOURCE0}
+%else
+bsdtar -xf %{SOURCE1}
+%endif
+
+%build
+
+%install
+appdir=%{buildroot}%{_libdir}/{{ scaffold_package_name }}
+install -d "$appdir"
+cp -a {{ scaffold_package_vars.payload_dir | default(scaffold_package_name ~ '-%{version}', true) }}/. "$appdir"/
+rm -f "$appdir"/resources/app-update.yml
+
+install -d %{buildroot}%{_bindir}
+cat > %{buildroot}%{_bindir}/{{ scaffold_package_name }} <<EOF
+#!/bin/sh
+exec %{_libdir}/{{ scaffold_package_name }}/{{ scaffold_package_vars.bin | default(scaffold_package_name, true) }} "\$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/{{ scaffold_package_name }}
+
+install -Dpm644 usr/share/applications/{{ scaffold_package_vars.appid | default('io.github.' ~ (scaffold_git_owner | default('example', true)) ~ '.' ~ scaffold_package_name, true) }}.desktop \
+  %{buildroot}%{_datadir}/applications/{{ scaffold_package_vars.appid | default('io.github.' ~ (scaffold_git_owner | default('example', true)) ~ '.' ~ scaffold_package_name, true) }}.desktop
+for png in usr/share/icons/hicolor/*/apps/*.png; do
+  install -Dpm644 "$png" "%{buildroot}%{_datadir}/icons/hicolor/${png#*hicolor/}"
+done
+
+install -pm644 %{SOURCE2} LICENSE
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
+
+%files
+%license LICENSE
+%{_bindir}/{{ scaffold_package_name }}
+%{_libdir}/{{ scaffold_package_name }}/
+%{_datadir}/applications/*.desktop
+%{_datadir}/icons/hicolor/*/apps/*.png
+
+%changelog
+* {{ scaffold_package_vars.date | default('%a %b %d %Y' | strftime, true) }} {{ scaffold_package_vars.packager | default(scaffold_packager | default('Packager <packager@example.com>', true), true) }} - {{ scaffold_package_vars.version | default('0.1.0', true) }}-1
+- Initial package

@@ -1,0 +1,64 @@
+# fish plugin installed into fish's vendor dirs — the same layout fisher
+# uses under ~/.config/fish: conf.d/*.fish run at shell startup, functions/
+# and completions/ autoload on demand. A plugin is plain fish source: there
+# is nothing to build. Per-package: trim the vendor dirs the upstream
+# actually ships (unmatched %%files globs fail the build) and fill the
+# extra slots for subdirs, man pages or prompt conflicts.
+Name:           {{ scaffold_package_name }}
+Version:        {{ scaffold_package_vars.version | default('0.1.0', true) }}
+Release:        1%{?dist}
+Summary:        {{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' fish plugin', true) }}
+BuildArch:      noarch
+
+License:        {{ scaffold_package_vars.license | default('MIT', true) }}
+URL:            {{ scaffold_package_vars.url | default('https://github.com/' ~ (scaffold_git_owner | default('example', true)) ~ '/' ~ scaffold_package_name, true) }}
+Source0:        {{ scaffold_package_vars.source0 | default('%{url}/archive/refs/tags/v%{version}.tar.gz', true) }}
+
+BuildRequires:  fish
+Requires:       fish
+{% if scaffold_package_vars.extrareq | default('', true) | length > 0 %}
+{{ scaffold_package_vars.extrareq }}
+{% endif %}
+
+%description
+{{ scaffold_package_vars.summary | default(scaffold_package_name ~ ' fish plugin', true) }}
+
+%prep
+%autosetup -n {{ scaffold_package_vars.payload_dir | default(scaffold_package_name ~ '-%{version}', true) }}
+
+%build
+
+%install
+install_vendor() {
+  # $2: vendor subdir; conf.d already ends in .d, the others do not
+  [ -d "$1" ] || return 0
+  for f in "$1"/*.fish; do
+    install -Dpm644 "$f" "%{buildroot}%{_datadir}/fish/vendor_$2/$(basename "$f")"
+  done
+}
+install_vendor conf.d conf.d
+install_vendor functions functions.d
+install_vendor completions completions.d
+{% if scaffold_package_vars.extrainstall | default('', true) | length > 0 %}
+{{ scaffold_package_vars.extrainstall }}
+{% endif %}
+
+%check
+for f in conf.d/*.fish functions/*.fish completions/*.fish; do
+  if [ -f "$f" ]; then
+    fish -n "$f"
+  fi
+done
+
+%files
+%license {{ scaffold_package_vars.licensefile | default('LICENSE', true) }}
+{% if scaffold_package_vars.extrafiles | default('', true) | length > 0 %}
+{{ scaffold_package_vars.extrafiles }}
+{% endif %}
+%{_datadir}/fish/vendor_conf.d/*.fish
+%{_datadir}/fish/vendor_functions.d/*.fish
+%{_datadir}/fish/vendor_completions.d/*.fish
+
+%changelog
+* {{ scaffold_package_vars.date | default('%a %b %d %Y' | strftime, true) }} {{ scaffold_package_vars.packager | default(scaffold_packager | default('Packager <packager@example.com>', true), true) }} - {{ scaffold_package_vars.version | default('0.1.0', true) }}-1
+- Initial package

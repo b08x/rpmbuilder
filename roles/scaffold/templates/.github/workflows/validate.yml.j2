@@ -1,0 +1,114 @@
+name: validate
+
+permissions:
+  contents: read
+  actions: write
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - packages/**
+      - tools/**
+      - templates/**
+      - .copr/**
+      - justfile
+      - .github/workflows/validate.yml
+  push:
+    branches: [main]
+    paths:
+      - packages/**
+      - tools/**
+      - templates/**
+      - .copr/**
+      - justfile
+      - .github/workflows/validate.yml
+
+concurrency:
+{% raw %}
+  group: validate-${{ github.ref }}
+{% endraw %}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:43
+    steps:
+      - run: echo "job_start=$(date +%s)" >> "$GITHUB_ENV"
+      - run: |
+          t0=$(date +%s)
+          dnf -y install git make rpmdevtools rpmlint just curl
+          echo "dnf=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+          echo "t_dnf=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: echo "t_checkout=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v5
+        id: sources_cache
+        with:
+          path: |
+            packages/**/*.tar.*
+            packages/**/*.tgz
+            packages/**/*.zip
+            packages/**/.vendor-ok
+{% raw %}
+          key: sources-v4-${{ hashFiles('packages/*/*.spec', 'tools/vendor-sources.py') }}
+{% endraw %}
+          restore-keys: sources-v4-
+      - run: echo "t_cache=$(date +%s)" >> "$GITHUB_ENV"
+      - id: scope
+        run: |
+          read -r scope reason pkgs <<< "$(bash tools/validate-scope.sh "$GITHUB_EVENT_NAME")"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason:-}" >> "$GITHUB_OUTPUT"
+          echo "pkgs=${pkgs:-}" >> "$GITHUB_OUTPUT"
+          echo "validate scope: $scope${reason:+ ($reason)}${pkgs:+ [$pkgs]}"
+        env:
+{% raw %}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+{% endraw %}
+      - run: |
+          t0=$(date +%s)
+          just test
+          echo "test=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+        env:
+          FEDORA_PACKAGES_DIRECT: "1"
+{% raw %}
+      - run: just validate ${{ steps.scope.outputs.pkgs }}
+{% endraw %}
+        env:
+          FEDORA_PACKAGES_DIRECT: "1"
+          KEEP_SOURCES: "1"
+      - run: |
+          just prune-sources
+          bash tools/ci-summary.sh
+        env:
+          FEDORA_PACKAGES_DIRECT: "1"
+{% raw %}
+          SCOPE: ${{ steps.scope.outputs.scope }}
+          REASON: ${{ steps.scope.outputs.reason }}
+          PKGS: ${{ steps.scope.outputs.pkgs }}
+          SRCS_CACHE: ${{ steps.sources_cache.outputs.cache-matched-key != '' && 'hit' || 'miss' }}
+          JOB_START: ${{ env.job_start }}
+{% endraw %}
+      - uses: actions/cache/save@v5
+{% raw %}
+        if: steps.scope.outputs.scope == 'full' && steps.sources_cache.outputs.cache-matched-key != format('sources-v4-{0}-{1}', hashFiles('packages/*/*.spec', 'tools/vendor-sources.py'), env.srcs_epoch)
+{% endraw %}
+        with:
+          path: |
+            packages/**/*.tar.*
+            packages/**/*.tgz
+            packages/**/*.zip
+            packages/**/.vendor-ok
+{% raw %}
+          key: sources-v4-${{ hashFiles('packages/*/*.spec', 'tools/vendor-sources.py') }}-${{ env.srcs_epoch }}
+{% endraw %}
+      - run: bash tools/trim-caches.sh
+        if: always()
+        env:
+{% raw %}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+{% endraw %}

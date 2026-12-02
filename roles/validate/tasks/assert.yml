@@ -1,0 +1,41 @@
+---
+- name: Assert validate_repo_dir is defined and non-empty
+  ansible.builtin.assert:
+    that:
+      - validate_repo_dir is defined
+      - validate_repo_dir | length > 0
+    fail_msg: "validate_repo_dir (or rpmbuild_repo_dir) must be non-empty"
+    quiet: true
+
+- name: Stat target validate_repo_dir
+  ansible.builtin.stat:
+    path: "{{ validate_repo_dir }}"
+  register: _validate_repo_stat_result
+
+- name: Assert validate_repo_dir exists and is a directory
+  ansible.builtin.assert:
+    that:
+      - _validate_repo_stat_result.stat.exists
+      - _validate_repo_stat_result.stat.isdir
+    fail_msg: "validate_repo_dir must exist and be a directory: {{ validate_repo_dir }}"
+    quiet: true
+
+- name: Stat .git directory in validate_repo_dir
+  ansible.builtin.stat:
+    path: "{{ validate_repo_dir }}/.git"
+  register: _validate_git_stat_result
+
+- name: Assert validate_repo_dir is a git repository
+  ansible.builtin.assert:
+    that:
+      - _validate_git_stat_result.stat.exists
+    fail_msg: "validate_repo_dir must be a git repository: {{ validate_repo_dir }}"
+    quiet: true
+
+- name: Assert validate_packages is a list
+  ansible.builtin.assert:
+    that:
+      - validate_packages is sequence
+      - validate_packages is not string
+    fail_msg: "validate_packages must be a list of package names"
+    quiet: true

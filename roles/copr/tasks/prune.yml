@@ -1,0 +1,8 @@
+---
+- name: Prune older COPR builds while retaining newest and in-flight
+  syncopated.rpmbuild.copr_prune_builds:
+    owner: "{{ copr_owner }}"
+    project: "{{ copr_project }}"
+    keep_per_package: "{{ copr_keep_per_package }}"
+    config_file: "{{ copr_config_path }}"
+  register: _copr_prune_result

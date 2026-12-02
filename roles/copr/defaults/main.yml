@@ -1,0 +1,27 @@
+---
+copr_assert_enabled: true
+copr_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+copr_owner: "{{ rpmbuild_copr_owner | default('', true) }}"
+copr_project: "{{ rpmbuild_copr_project | default('', true) }}"
+copr_git_owner: "{{ rpmbuild_git_owner | default('', true) }}"
+copr_git_repo: "{{ rpmbuild_git_repo | default('', true) }}"
+copr_git_host: "{{ lookup('env', 'GIT_HOST') | default('github.com', true) }}"
+copr_arches:
+  - x86_64
+copr_config_path: "{{ lookup('env', 'HOME') }}/.config/copr"
+copr_clone_url: >-
+  {{
+    'https://' ~ copr_git_host ~ '/' ~ copr_git_owner ~ '/' ~ copr_git_repo ~ '.git'
+    if (copr_git_owner | length > 0 and copr_git_repo | length > 0)
+    else ''
+  }}
+copr_setup_project: false
+copr_sync_packages: false
+copr_packages: []
+copr_trigger_build: false
+copr_watch_build: false
+copr_watch_interval: 90
+copr_prune_builds: false
+copr_keep_per_package: 1
+copr_update_badges: false
+copr_force: false

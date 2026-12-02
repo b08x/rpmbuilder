@@ -1,0 +1,39 @@
+name: badges
+
+on:
+  schedule:
+    - cron: "41 2,6,10,14,18,22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: tools/update-badges.sh
+{% if scaffold_copr_owner | default('', true) | length > 0 or scaffold_copr_project | default('', true) | length > 0 or scaffold_git_owner | default('', true) | length > 0 or scaffold_git_repo | default('', true) | length > 0 %}
+        env:
+{% if scaffold_copr_owner | default('', true) | length > 0 %}
+          COPR_OWNER: "{{ scaffold_copr_owner }}"
+{% endif %}
+{% if scaffold_copr_project | default('', true) | length > 0 %}
+          COPR_PROJECT: "{{ scaffold_copr_project }}"
+{% endif %}
+{% if scaffold_git_owner | default('', true) | length > 0 %}
+          GITHUB_OWNER: "{{ scaffold_git_owner }}"
+{% endif %}
+{% if scaffold_git_repo | default('', true) | length > 0 %}
+          GITHUB_REPO: "{{ scaffold_git_repo }}"
+{% endif %}
+{% endif %}
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges README.md
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -qm "chore(badges): refresh [skip ci]"
+          git push origin main || (sleep 15; git pull --rebase -X theirs origin main && git push origin main)
