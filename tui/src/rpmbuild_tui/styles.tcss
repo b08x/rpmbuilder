@@ -1,0 +1,140 @@
+Screen {
+    layout: vertical;
+}
+
+#status-bar {
+    height: 1;
+    background: $panel;
+    color: $text;
+    padding: 0 1;
+    layout: horizontal;
+}
+
+#status-context {
+    width: 1fr;
+}
+
+.badge {
+    width: auto;
+    padding: 0 1;
+    margin-left: 1;
+    background: $surface;
+    color: $text-muted;
+}
+
+#badge-check.active {
+    background: $warning;
+    color: $text;
+    text-style: bold;
+}
+
+#badge-ee.active {
+    background: $accent;
+    color: $text;
+    text-style: bold;
+}
+
+#main-tabs {
+    height: 1fr;
+}
+
+#output-drawer {
+    height: 8;
+    border-top: solid $primary;
+    background: $surface;
+}
+
+#output-drawer.collapsed {
+    display: none;
+}
+
+#output-drawer-header {
+    height: 1;
+    background: $panel;
+    padding: 0 1;
+    text-style: bold;
+}
+
+#output-log {
+    height: 1fr;
+    padding: 0 1;
+}
+
+.action-bar {
+    height: auto;
+    layout: horizontal;
+    padding: 1 1 0 1;
+}
+
+.action-bar Button {
+    margin-right: 1;
+}
+
+.action-bar Checkbox {
+    margin-left: 1;
+}
+
+DataTable {
+    height: 1fr;
+    margin: 1;
+}
+
+#copr-status-banner {
+    padding: 0 1;
+    margin: 1 1 0 1;
+    height: auto;
+    background: $success-darken-2;
+    color: $text;
+}
+
+#copr-status-banner.warning {
+    background: $warning-darken-2;
+    color: $text;
+    text-style: bold;
+}
+
+.copr-section-title {
+    margin: 0 1;
+    text-style: bold;
+}
+
+#repo-summary {
+    margin: 1 1 0 1;
+    padding: 1;
+    background: $panel;
+    height: auto;
+}
+
+ModalScreen {
+    align: center middle;
+}
+
+.modal-dialog {
+    width: 72;
+    height: auto;
+    max-height: 95%;
+    padding: 0 2;
+    border: thick $primary;
+    background: $surface;
+}
+
+.modal-title {
+    text-style: bold;
+    margin-bottom: 0;
+}
+
+.modal-label {
+    margin-top: 0;
+    color: $text-muted;
+}
+
+.modal-actions {
+    height: auto;
+    layout: horizontal;
+    margin-top: 1;
+    align-horizontal: right;
+}
+
+.modal-actions Button {
+    margin-left: 1;
+}
