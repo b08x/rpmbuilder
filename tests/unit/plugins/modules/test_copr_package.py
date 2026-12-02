@@ -22,13 +22,41 @@ class _FakePackageProxy:
             raise copr_api.CoprException("404 Package not found")
         return dict(self.existing)
 
-    def add(self, **kwargs: Any) -> dict[str, Any]:
-        self.add_calls.append(kwargs)
-        return {"id": 42, **kwargs}
+    def add(
+        self,
+        ownername: str,
+        projectname: str,
+        packagename: str,
+        source_type: str | None = None,
+        source_dict: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        call = {
+            "ownername": ownername,
+            "projectname": projectname,
+            "packagename": packagename,
+            "source_type": source_type,
+            "source_dict": source_dict,
+        }
+        self.add_calls.append(call)
+        return {"id": 42, **call}
 
-    def edit(self, **kwargs: Any) -> dict[str, Any]:
-        self.edit_calls.append(kwargs)
-        return {"id": 42, **kwargs}
+    def edit(
+        self,
+        ownername: str,
+        projectname: str,
+        packagename: str,
+        source_type: str | None = None,
+        source_dict: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        call = {
+            "ownername": ownername,
+            "projectname": projectname,
+            "packagename": packagename,
+            "source_type": source_type,
+            "source_dict": source_dict,
+        }
+        self.edit_calls.append(call)
+        return {"id": 42, **call}
 
     def build(self, **kwargs: Any) -> dict[str, Any]:
         self.build_calls.append(kwargs)
@@ -106,6 +134,9 @@ def test_copr_package_registers_new_scm_package_and_check_mode(
     assert res["package_id"] == 42
     assert len(client.package_proxy.add_calls) == 1
     assert client.package_proxy.add_calls[0]["source_dict"]["subdirectory"] == "packages/ripgrep"
+    assert client.package_proxy.add_calls[0]["source_dict"]["spec"] == "ripgrep.spec"
+    assert client.package_proxy.add_calls[0]["source_dict"]["source_build_method"] == "make_srpm"
+    assert client.package_proxy.add_calls[0]["source_dict"]["webhook_rebuild"] is True
 
     # Idempotent when existing matches
     client.package_proxy.existing = {
@@ -117,6 +148,42 @@ def test_copr_package_registers_new_scm_package_and_check_mode(
     rc2, res2 = _exec_module(args, monkeypatch, capsys)
     assert rc2 == 0
     assert res2["changed"] is False
+
+
+def test_copr_package_edits_existing_scm_package(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = _FakeClient(
+        existing={
+            "id": 42,
+            "source_type": "scm",
+            "webhook_rebuild": False,
+            "source_dict": {
+                "clone_url": "https://github.com/alice/fedora-packages.git",
+                "subdirectory": "packages/ripgrep",
+                "srpm_build_method": "make_srpm",
+                "scm_type": "git",
+            },
+        }
+    )
+    monkeypatch.setattr(copr_api, "create_copr_client", lambda _cfg=None: client)
+
+    rc, res = _exec_module(
+        {
+            "owner": "alice",
+            "project": "pkgs",
+            "package": "ripgrep",
+            "clone_url": "https://github.com/alice/fedora-packages.git",
+            "webhook_rebuild": True,
+        },
+        monkeypatch,
+        capsys,
+    )
+    assert rc == 0
+    assert res["changed"] is True
+    assert len(client.package_proxy.edit_calls) == 1
+    assert client.package_proxy.edit_calls[0]["source_dict"]["webhook_rebuild"] is True
 
 
 def test_copr_package_missing_clone_url_fails(
@@ -195,3 +262,166 @@ def test_copr_package_watch_fails_fast_on_chroot_failure(
     assert rc == 1
     assert res["failed"] is True
     assert "Fail fast" in res["msg"]
+
+
+def test_copr_package_custom_spec_and_build_method(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = _FakeClient(existing=None)
+    monkeypatch.setattr(copr_api, "create_copr_client", lambda _cfg=None: client)
+
+    rc, res = _exec_module(
+        {
+            "owner": "alice",
+            "project": "pkgs",
+            "package": "ripgrep",
+            "clone_url": "https://github.com/alice/fedora-packages.git",
+            "spec": "custom-ripgrep.spec",
+            "srpm_build_method": "rpkg",
+        },
+        monkeypatch,
+        capsys,
+    )
+    assert rc == 0
+    assert res["changed"] is True
+    src = client.package_proxy.add_calls[0]["source_dict"]
+    assert src["spec"] == "custom-ripgrep.spec"
+    assert src["source_build_method"] == "rpkg"
+
+
+def test_copr_package_idempotent_with_srpm_build_method_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    client = _FakeClient(
+        existing={
+            "id": 42,
+            "source_type": "scm",
+            "webhook_rebuild": True,
+            "source_dict": {
+                "clone_url": "https://github.com/alice/fedora-packages.git",
+                "subdirectory": "packages/ripgrep",
+                "spec": "ripgrep.spec",
+                "srpm_build_method": "make_srpm",
+                "scm_type": "git",
+            },
+        }
+    )
+    monkeypatch.setattr(copr_api, "create_copr_client", lambda _cfg=None: client)
+
+    rc, res = _exec_module(
+        {
+            "owner": "alice",
+            "project": "pkgs",
+            "package": "ripgrep",
+            "clone_url": "https://github.com/alice/fedora-packages.git",
+        },
+        monkeypatch,
+        capsys,
+    )
+    assert rc == 0
+    assert res["changed"] is False
+    assert client.package_proxy.edit_calls == []
+
+
+def test_copr_package_strips_non_serializable_response_from_results(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sentinel = object()
+
+    class _ResponseMunchClient(_FakeClient):
+        def __init__(self) -> None:
+            super().__init__(
+                existing={
+                    "id": 42,
+                    "source_type": "scm",
+                    "webhook_rebuild": False,
+                    "source_dict": {
+                        "clone_url": "https://github.com/alice/fedora-packages.git",
+                        "subdirectory": "packages/ripgrep",
+                        "spec": "ripgrep.spec",
+                        "source_build_method": "make_srpm",
+                        "scm_type": "git",
+                        "__response__": sentinel,
+                    },
+                    "__response__": sentinel,
+                },
+                build_states=["succeeded"],
+                chroot_snapshots=[
+                    [{"name": "fedora-43-x86_64", "state": "succeeded", "__response__": sentinel}]
+                ],
+            )
+            orig_edit = self.package_proxy.edit
+            orig_build_get = self.build_proxy.get
+
+            def _edit_with_resp(**kwargs: Any) -> dict[str, Any]:
+                res = orig_edit(**kwargs)
+                res["__response__"] = sentinel
+                return res
+
+            def _build_get_with_resp(bid: int) -> dict[str, Any]:
+                res = orig_build_get(bid)
+                res["__response__"] = sentinel
+                return res
+
+            monkeypatch.setattr(self.package_proxy, "edit", _edit_with_resp)
+            monkeypatch.setattr(self.build_proxy, "get", _build_get_with_resp)
+
+    client = _ResponseMunchClient()
+    monkeypatch.setattr(copr_api, "create_copr_client", lambda _cfg=None: client)
+    monkeypatch.setattr(copr_package.time, "sleep", lambda _s: None)
+
+    rc, res = _exec_module(
+        {
+            "owner": "alice",
+            "project": "pkgs",
+            "package": "ripgrep",
+            "clone_url": "https://github.com/alice/fedora-packages.git",
+            "webhook_rebuild": True,
+            "state": "watched",
+            "interval": 1,
+        },
+        monkeypatch,
+        capsys,
+    )
+    assert rc == 0
+    assert res["changed"] is True
+    assert res["package_id"] == 42
+    assert res["build_status"] == "succeeded"
+    assert "__response__" not in res["diff"]["before"]
+    assert "__response__" not in res["diff"]["before"]["source_dict"]
+    assert json.dumps(res)
+
+
+def test_copr_package_add_strips_non_serializable_response(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sentinel = object()
+    client = _FakeClient(existing=None)
+    orig_add = client.package_proxy.add
+
+    def _add_with_resp(**kwargs: Any) -> dict[str, Any]:
+        res = orig_add(**kwargs)
+        res["__response__"] = sentinel
+        return res
+
+    monkeypatch.setattr(client.package_proxy, "add", _add_with_resp)
+    monkeypatch.setattr(copr_api, "create_copr_client", lambda _cfg=None: client)
+
+    rc, res = _exec_module(
+        {
+            "owner": "alice",
+            "project": "pkgs",
+            "package": "ripgrep",
+            "clone_url": "https://github.com/alice/fedora-packages.git",
+        },
+        monkeypatch,
+        capsys,
+    )
+    assert rc == 0
+    assert res["changed"] is True
+    assert res["package_id"] == 42
+    assert json.dumps(res)

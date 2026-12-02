@@ -5,5 +5,6 @@
     project: "{{ copr_project }}"
     package: "{{ item }}"
     state: "{{ 'watched' if (copr_watch_build | bool) else 'built' }}"
+    config_file: "{{ copr_config_path }}"
   loop: "{{ copr_packages }}"
   register: _copr_build_result

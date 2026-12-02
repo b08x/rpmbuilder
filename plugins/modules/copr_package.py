@@ -38,6 +38,11 @@ options:
     type: str
     required: false
     default: ""
+  spec:
+    description: Spec file name relative to C(subdir) (defaults to C(<package>.spec)).
+    type: str
+    required: false
+    default: ""
   committish:
     description: Optional Git branch, tag, or commit hash.
     type: str
@@ -150,13 +155,20 @@ def _build_source_dict(params: dict[str, Any], package: str) -> dict[str, Any]:
     source_dict: dict[str, Any] = {
         "clone_url": params.get("clone_url") or "",
         "subdirectory": subdir,
-        "srpm_build_method": params.get("srpm_build_method") or "make_srpm",
+        "spec": params.get("spec") or f"{package}.spec",
+        "source_build_method": params.get("srpm_build_method") or "make_srpm",
         "scm_type": params.get("scm_type") or "git",
     }
     committish = params.get("committish") or ""
     if committish:
         source_dict["committish"] = committish
     return source_dict
+
+
+def _existing_source_value(existing_src: dict[str, Any], key: str) -> Any:
+    if key == "source_build_method" and key not in existing_src:
+        return existing_src.get("srpm_build_method")
+    return existing_src.get(key)
 
 
 def _package_needs_update(
@@ -170,8 +182,8 @@ def _package_needs_update(
         return True
     if bool(existing.get("webhook_rebuild")) != bool(webhook_rebuild):
         return True
-    existing_src = dict(existing.get("source_dict") or {})
-    return any(existing_src.get(k) != v for k, v in source_dict.items())
+    existing_src = copr_api.sanitize_copr_record(existing.get("source_dict") or {})
+    return any(_existing_source_value(existing_src, k) != v for k, v in source_dict.items())
 
 
 def _extract_id(obj: Any) -> int | None:
@@ -197,11 +209,14 @@ def watch_builds(
     while True:
         any_busy = False
         for bid in build_ids:
-            build_info = dict(client.build_proxy.get(bid))
+            build_info = copr_api.sanitize_copr_record(client.build_proxy.get(bid))
             bstate = str(build_info.get("state", "")).lower()
             final_states[bid] = bstate
 
-            chroots = [dict(c) for c in client.build_chroot_proxy.get_list(build_id=bid)]
+            chroots = [
+                copr_api.sanitize_copr_record(c)
+                for c in client.build_chroot_proxy.get_list(build_id=bid)
+            ]
             ch_map: dict[str, str] = {}
             for ch in chroots:
                 cname = str(ch.get("name", ""))
@@ -262,26 +277,25 @@ def run_module(
 
     pkg_res: dict[str, Any] | None = None
     if pkg_changed and not module.check_mode:
+        api_source_dict = {**source_dict, "webhook_rebuild": webhook_rebuild}
         if existing is None:
-            pkg_res = dict(
+            pkg_res = copr_api.sanitize_copr_record(
                 copr_client.package_proxy.add(
                     ownername=owner,
                     projectname=project,
                     packagename=package,
                     source_type="scm",
-                    source_dict=source_dict,
-                    webhook_rebuild=webhook_rebuild,
+                    source_dict=api_source_dict,
                 )
             )
         else:
-            pkg_res = dict(
+            pkg_res = copr_api.sanitize_copr_record(
                 copr_client.package_proxy.edit(
                     ownername=owner,
                     projectname=project,
                     packagename=package,
                     source_type="scm",
-                    source_dict=source_dict,
-                    webhook_rebuild=webhook_rebuild,
+                    source_dict=api_source_dict,
                 )
             )
 
@@ -335,6 +349,7 @@ def main() -> None:
             "package": {"type": "str", "required": True},
             "clone_url": {"type": "str", "required": False, "default": ""},
             "subdir": {"type": "str", "required": False, "default": ""},
+            "spec": {"type": "str", "required": False, "default": ""},
             "committish": {"type": "str", "required": False, "default": ""},
             "scm_type": {"type": "str", "required": False, "default": "git"},
             "srpm_build_method": {"type": "str", "required": False, "default": "make_srpm"},

@@ -18,7 +18,7 @@ srpm: vendor
 		$(specfile)
 
 vendor:
-	@if grep -qE '^%goprep|go-vendor-tools' $(specfile) || grep -q '^%cargo_prep' $(specfile) || grep -q '^Source[0-9]*:.*zig-pkg.tar' $(specfile); then \
+	@if [ -f "$(selfdir)../tools/vendor-sources.py" ] && { grep -qE '^%goprep|go-vendor-tools' $(specfile) || grep -q '^%cargo_prep' $(specfile) || grep -q '^Source[0-9]*:.*zig-pkg.tar' $(specfile); }; then \
 		command -v python3 >/dev/null 2>&1 || dnf -y --nodocs --setopt=install_weak_deps=0 install python3 >/dev/null 2>&1; \
 		python3 $(selfdir)../tools/vendor-sources.py $(srcdir) $(specfile); \
 	fi

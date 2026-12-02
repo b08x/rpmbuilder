@@ -8,7 +8,7 @@ copr_git_repo: "{{ rpmbuild_git_repo | default('', true) }}"
 copr_git_host: "{{ lookup('env', 'GIT_HOST') | default('github.com', true) }}"
 copr_arches:
   - x86_64
-copr_config_path: "{{ lookup('env', 'HOME') }}/.config/copr"
+copr_config_path: "{{ lookup('env', 'COPR_CONFIG') | default(lookup('env', 'HOME') ~ '/.config/copr', true) }}"
 copr_clone_url: >-
   {{
     'https://' ~ copr_git_host ~ '/' ~ copr_git_owner ~ '/' ~ copr_git_repo ~ '.git'

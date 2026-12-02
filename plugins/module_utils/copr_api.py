@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import os
 import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 try:
     from copr.v3 import Client, CoprException
@@ -26,6 +28,7 @@ __all__ = [
     "get_project_safe",
     "plan_project_changes",
     "plan_prune_builds",
+    "sanitize_copr_record",
 ]
 
 INFLIGHT_STATES = frozenset({"running", "starting", "pending", "importing"})
@@ -38,6 +41,40 @@ class CoprApiError(RuntimeError):
 def _version_sort_key(chroot: str) -> tuple[int, str]:
     match = re.search(r"-(\d+)-", chroot)
     return (int(match.group(1)) if match else 0, chroot)
+
+
+def _is_json_safe(value: Any) -> bool:
+    return value is None or isinstance(value, (bool, int, float, str, Mapping, list, tuple))
+
+
+def _sanitize_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return sanitize_copr_record(value)
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_value(item) for item in value if _is_json_safe(item)]
+    return value
+
+
+def sanitize_copr_record(record: Any) -> dict[str, Any]:
+    """Convert a COPR Mapping/Munch into a plain JSON-serializable dict.
+
+    Recursively converts nested ``Mapping``, ``list``, and ``tuple`` values
+    to JSON-serializable primitives/containers while omitting dunder keys
+    (``__*``) and non-JSON-serializable SDK objects.
+
+    Args:
+        record: Raw COPR response record (typically a ``Munch`` or ``Mapping``).
+
+    Returns:
+        Sanitized plain ``dict`` safe for ``json.dumps``.
+    """
+    if not isinstance(record, Mapping):
+        return {}
+    return {
+        str(k): _sanitize_value(v)
+        for k, v in record.items()
+        if not str(k).startswith("__") and _is_json_safe(v)
+    }
 
 
 def create_copr_client(config_file: str | Path | None = None) -> Any:
@@ -58,7 +95,12 @@ def create_copr_client(config_file: str | Path | None = None) -> Any:
             "python3-copr ('copr.v3') is required for COPR API operations."
         )
 
-    path = Path(config_file).expanduser() if config_file else Path.home() / ".config" / "copr"
+    if config_file:
+        path = Path(config_file).expanduser()
+    elif env_cfg := os.environ.get("COPR_CONFIG"):
+        path = Path(env_cfg).expanduser()
+    else:
+        path = Path.home() / ".config" / "copr"
     if not path.is_file():
         raise CoprApiError(
             f"COPR configuration file not found at '{path}'. "
@@ -136,7 +178,7 @@ def get_project_safe(
     """
     try:
         proj = client.project_proxy.get(owner, project)
-        return dict(proj)
+        return sanitize_copr_record(proj)
     except CoprException as exc:
         if "not found" in str(exc).lower() or "404" in str(exc):
             return None
@@ -167,7 +209,7 @@ def get_package_safe(
     """
     try:
         pkg = client.package_proxy.get(owner, project, package)
-        return dict(pkg)
+        return sanitize_copr_record(pkg)
     except CoprException as exc:
         if "not found" in str(exc).lower() or "404" in str(exc):
             return None
