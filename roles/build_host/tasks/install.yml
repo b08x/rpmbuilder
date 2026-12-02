@@ -1,8 +1,0 @@
----
-- name: "Install RPM development packages"
-  ansible.builtin.dnf:
-    name: "{{ packages.build_host }}"
-    state: present
-  when: packages.build_host is defined
-  tags: ["build-host", "packages"]
-  notify: "Clear mock cache"
