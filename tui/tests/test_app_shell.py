@@ -237,3 +237,58 @@ async def test_empty_repo_bump_and_validate_edge_cases(
         assert len(fake_runner.calls) == 1
         assert fake_runner.calls[0]["playbook"] == "validate.yml"
         assert fake_runner.calls[0]["extra_vars"]["validate_packages"] == []
+
+
+@pytest.mark.parametrize("ee_mode", [False, True])
+async def test_run_playbook_maps_repo_dir_and_passes_env_for_ee_mode(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+    ee_mode: bool,
+) -> None:
+    ctx = app_context.model_copy(update={"ee_mode": ee_mode})
+    app = RpmbuildApp(context=ctx, runner=fake_runner, copr_client=fake_copr_connected)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.press("v")
+        await pilot.pause()
+
+        assert len(fake_runner.calls) == 1
+        call = fake_runner.calls[0]
+        assert call["ee_mode"] is ee_mode
+        expected_repo_var = "/app" if ee_mode else str(ctx.repo_dir)
+        assert call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert call["extra_vars"]["validate_repo_dir"] == expected_repo_var
+        assert call["env"] == {"RPMBUILD_REPO_DIR": str(ctx.repo_dir)}
+
+
+@pytest.mark.parametrize("ee_mode", [False, True])
+async def test_repo_tab_buttons_map_role_repo_dir_for_ee_mode(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+    ee_mode: bool,
+) -> None:
+    ctx = app_context.model_copy(update={"ee_mode": ee_mode})
+    app = RpmbuildApp(context=ctx, runner=fake_runner, copr_client=fake_copr_connected)
+    expected_repo_var = "/app" if ee_mode else str(ctx.repo_dir)
+    expected_env = {"RPMBUILD_REPO_DIR": str(ctx.repo_dir)}
+
+    async with app.run_test(size=(120, 40)) as pilot:
+        app.query_one("#main-tabs", TabbedContent).active = "tab-repo"
+        await pilot.pause()
+
+        await pilot.click("#btn-sync-repo")
+        await pilot.pause()
+        sync_call = fake_runner.calls[-1]
+        assert sync_call["playbook"] == "scaffold.yml"
+        assert sync_call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert sync_call["extra_vars"]["scaffold_repo_dir"] == expected_repo_var
+        assert sync_call["env"] == expected_env
+
+        await pilot.click("#btn-run-tooling")
+        await pilot.pause()
+        tooling_call = fake_runner.calls[-1]
+        assert tooling_call["playbook"] == "tooling.yml"
+        assert tooling_call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert tooling_call["extra_vars"]["tooling_repo_dir"] == expected_repo_var
+        assert tooling_call["env"] == expected_env

@@ -4,6 +4,7 @@ import asyncio
 import inspect
 import json
 import logging
+import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -87,13 +88,20 @@ class AnsibleRunner:
             cmd.extend(["-e", json.dumps(dict(extra_vars))])
         return cmd
 
-    async def _spawn_playbook(self, cmd: list[str]) -> asyncio.subprocess.Process:
+    async def _spawn_playbook(
+        self,
+        cmd: list[str],
+        *,
+        env: Mapping[str, str] | None = None,
+    ) -> asyncio.subprocess.Process:
+        merged_env = {**os.environ, **env} if env is not None else None
         try:
             return await asyncio.create_subprocess_exec(
                 *cmd,
                 cwd=str(self._collection_root),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
+                env=merged_env,
             )
         except FileNotFoundError as exc:
             raise RunnerError(f"Executable '{cmd[0]}' not found in PATH") from exc
@@ -123,6 +131,7 @@ class AnsibleRunner:
         ee_mode: bool = False,
         tags: Sequence[str] | None = None,
         on_line: LineCallback | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> RunnerResult:
         """Run a playbook asynchronously and stream combined stdout/stderr lines.
 
@@ -133,6 +142,7 @@ class AnsibleRunner:
             ee_mode: Whether to run inside EE via ``ansible-navigator``.
             tags: Optional Ansible tags.
             on_line: Optional sync or async callback invoked per output line.
+            env: Optional environment variable overrides merged with ``os.environ``.
 
         Returns:
             ``RunnerResult`` with exit code and executed command.
@@ -148,7 +158,7 @@ class AnsibleRunner:
             tags=tags,
         )
         _logger.info("Executing playbook in %s: %s", self._collection_root, cmd)
-        proc = await self._spawn_playbook(cmd)
+        proc = await self._spawn_playbook(cmd, env=env)
         returncode = await self._stream_output(proc, on_line)
         return RunnerResult(
             returncode=returncode,

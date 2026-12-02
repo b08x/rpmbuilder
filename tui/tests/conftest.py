@@ -34,6 +34,7 @@ class FakeRunner:
         ee_mode: bool = False,
         tags: Sequence[str] | None = None,
         on_line: LineCallback | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> RunnerResult:
         self.calls.append(
             {
@@ -42,6 +43,7 @@ class FakeRunner:
                 "check_mode": check_mode,
                 "ee_mode": ee_mode,
                 "tags": list(tags) if tags else None,
+                "env": dict(env) if env is not None else None,
             }
         )
         if on_line is not None:

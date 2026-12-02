@@ -40,6 +40,7 @@ class RunnerProtocol(Protocol):
         ee_mode: bool = False,
         tags: Sequence[str] | None = None,
         on_line: LineCallback | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> RunnerResult:
         """Execute a playbook and stream output lines."""
         ...
@@ -117,9 +118,12 @@ class RpmbuildApp(App[None]):
         check_badge.set_class(self.context.check_mode, "active")
         ee_badge.set_class(self.context.ee_mode, "active")
 
+    def _target_repo_dir(self) -> str:
+        return "/app" if self.context.ee_mode else str(self.context.repo_dir)
+
     def _base_extra_vars(self) -> dict[str, Any]:
         return {
-            "rpmbuild_repo_dir": str(self.context.repo_dir),
+            "rpmbuild_repo_dir": self._target_repo_dir(),
             "rpmbuild_copr_owner": self.context.copr_owner,
             "rpmbuild_copr_project": self.context.copr_project,
             "rpmbuild_git_owner": self.context.git_owner,
@@ -147,6 +151,7 @@ class RpmbuildApp(App[None]):
                 check_mode=check,
                 ee_mode=self.context.ee_mode,
                 on_line=drawer.append_line,
+                env={"RPMBUILD_REPO_DIR": str(self.context.repo_dir)},
             )
         except RunnerError as exc:
             _logger.error("Playbook execution failed: %s", exc)
@@ -200,7 +205,7 @@ class RpmbuildApp(App[None]):
             await self._run_playbook(
                 "scaffold.yml",
                 {
-                    "scaffold_repo_dir": str(self.context.repo_dir),
+                    "scaffold_repo_dir": self._target_repo_dir(),
                     "scaffold_package_name": req.package_name,
                     "scaffold_package_kind": req.template_kind,
                     "scaffold_sync_repo_files": req.sync_repo_files,
@@ -218,7 +223,7 @@ class RpmbuildApp(App[None]):
         await self._run_playbook(
             "validate.yml",
             {
-                "validate_repo_dir": str(self.context.repo_dir),
+                "validate_repo_dir": self._target_repo_dir(),
                 "validate_packages": packages,
                 "validate_run_lint": True,
                 "validate_run_invariants": True,
@@ -239,7 +244,7 @@ class RpmbuildApp(App[None]):
             await self._run_playbook(
                 "vendor.yml",
                 {
-                    "vendor_repo_dir": str(self.context.repo_dir),
+                    "vendor_repo_dir": self._target_repo_dir(),
                     "vendor_package_name": req.package_name,
                     "vendor_version": req.version,
                     "vendor_packager": req.packager,
@@ -266,7 +271,7 @@ class RpmbuildApp(App[None]):
             await self._run_playbook(
                 "validate.yml",
                 {
-                    "validate_repo_dir": str(self.context.repo_dir),
+                    "validate_repo_dir": self._target_repo_dir(),
                     "validate_run_lint": False,
                     "validate_run_invariants": False,
                     "validate_prune_sources": True,
@@ -319,6 +324,8 @@ class RpmbuildApp(App[None]):
                     "copr_sync_packages": req.sync_packages,
                     "copr_trigger_build": req.trigger_build,
                     "copr_watch_build": req.watch_build,
+                    "copr_git_owner": req.git_owner,
+                    "copr_git_repo": req.git_repo,
                 },
             )
 
@@ -327,6 +334,8 @@ class RpmbuildApp(App[None]):
                 packages=defaults,
                 sync_packages=not trigger_build,
                 trigger_build=trigger_build,
+                git_owner=self.context.git_owner or self.context.copr_owner,
+                git_repo=self.context.git_repo or self.context.repo_dir.name,
             ),
             callback=_on_dismiss,
         )
@@ -371,14 +380,14 @@ class RpmbuildApp(App[None]):
             "btn-sync-repo": lambda: self._run_playbook(
                 "scaffold.yml",
                 {
-                    "scaffold_repo_dir": str(self.context.repo_dir),
+                    "scaffold_repo_dir": self._target_repo_dir(),
                     "scaffold_sync_repo_files": True,
                 },
             ),
             "btn-run-tooling": lambda: self._run_playbook(
                 "tooling.yml",
                 {
-                    "tooling_repo_dir": str(self.context.repo_dir),
+                    "tooling_repo_dir": self._target_repo_dir(),
                     "tooling_verify_ee": True,
                 },
             ),

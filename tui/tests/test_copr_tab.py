@@ -267,3 +267,116 @@ async def test_copr_tab_empty_owner_or_project_skips_child_queries(
         banner = app.query_one("#copr-status-banner", Static)
         assert "(no project)" in str(banner.content)
         assert calls == []
+
+
+async def test_copr_package_modal_rejects_empty_packages(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+) -> None:
+    app = RpmbuildApp(context=app_context, runner=fake_runner, copr_client=fake_copr_connected)
+    async with app.run_test(size=(120, 40)) as pilot:
+        app.query_one("#main-tabs", TabbedContent).active = "tab-copr"
+        await pilot.pause()
+
+        await pilot.click("#btn-copr-sync-pkgs")
+        await pilot.pause()
+        assert isinstance(app.screen, CoprPackageModal)
+
+        app.screen.query_one("#copr-pkg-names", Input).value = " , "
+        await pilot.click("#copr-pkg-submit")
+        await pilot.pause()
+
+        assert isinstance(app.screen, CoprPackageModal)
+        err = app.screen.query_one("#copr-pkg-error", Static)
+        assert str(err.content).strip() != ""
+        assert fake_runner.calls == []
+
+
+@pytest.mark.parametrize(
+    ("git_owner", "git_repo"),
+    [
+        ("", "demo-repo"),
+        ("testowner", ""),
+    ],
+)
+async def test_copr_package_modal_requires_git_owner_and_repo_when_syncing(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+    git_owner: str,
+    git_repo: str,
+) -> None:
+    app = RpmbuildApp(context=app_context, runner=fake_runner, copr_client=fake_copr_connected)
+    async with app.run_test(size=(120, 40)) as pilot:
+        app.query_one("#main-tabs", TabbedContent).active = "tab-copr"
+        await pilot.pause()
+
+        await pilot.click("#btn-copr-sync-pkgs")
+        await pilot.pause()
+        assert isinstance(app.screen, CoprPackageModal)
+
+        app.screen.query_one("#copr-pkg-git-owner", Input).value = git_owner
+        app.screen.query_one("#copr-pkg-git-repo", Input).value = git_repo
+        await pilot.click("#copr-pkg-submit")
+        await pilot.pause()
+
+        assert isinstance(app.screen, CoprPackageModal)
+        err = app.screen.query_one("#copr-pkg-error", Static)
+        assert str(err.content).strip() != ""
+        assert fake_runner.calls == []
+
+
+async def test_copr_package_modal_allows_empty_git_owner_repo_when_not_syncing(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+) -> None:
+    app = RpmbuildApp(context=app_context, runner=fake_runner, copr_client=fake_copr_connected)
+    async with app.run_test(size=(120, 40)) as pilot:
+        app.query_one("#main-tabs", TabbedContent).active = "tab-copr"
+        await pilot.pause()
+
+        await pilot.click("#btn-copr-trigger-build")
+        await pilot.pause()
+        assert isinstance(app.screen, CoprPackageModal)
+
+        app.screen.query_one("#copr-pkg-git-owner", Input).value = ""
+        app.screen.query_one("#copr-pkg-git-repo", Input).value = ""
+        await pilot.click("#copr-pkg-submit")
+        await pilot.pause()
+
+        assert len(fake_runner.calls) == 1
+        extra = fake_runner.calls[0]["extra_vars"]
+        assert extra["copr_packages"] == ["alpha"]
+        assert extra["copr_sync_packages"] is False
+        assert extra["copr_trigger_build"] is True
+        assert extra["copr_git_owner"] == ""
+        assert extra["copr_git_repo"] == ""
+
+
+async def test_copr_package_modal_defaults_git_owner_and_repo_from_context(
+    app_context: AppContext,
+    fake_runner,
+    fake_copr_connected,
+) -> None:
+    fallback_ctx = app_context.model_copy(
+        update={"git_owner": "", "git_repo": "", "copr_owner": "fallback-owner"}
+    )
+    app = RpmbuildApp(context=fallback_ctx, runner=fake_runner, copr_client=fake_copr_connected)
+    async with app.run_test(size=(120, 40)) as pilot:
+        app.query_one("#main-tabs", TabbedContent).active = "tab-copr"
+        await pilot.pause()
+
+        await pilot.click("#btn-copr-sync-pkgs")
+        await pilot.pause()
+        assert isinstance(app.screen, CoprPackageModal)
+        assert app.screen.query_one("#copr-pkg-git-owner", Input).value == "fallback-owner"
+        assert app.screen.query_one("#copr-pkg-git-repo", Input).value == fallback_ctx.repo_dir.name
+
+        await pilot.click("#copr-pkg-submit")
+        await pilot.pause()
+
+        extra = fake_runner.calls[-1]["extra_vars"]
+        assert extra["copr_git_owner"] == "fallback-owner"
+        assert extra["copr_git_repo"] == fallback_ctx.repo_dir.name

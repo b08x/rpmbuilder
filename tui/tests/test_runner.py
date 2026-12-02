@@ -147,3 +147,47 @@ async def test_run_playbook_os_error_raises_runner_error(
     runner = AnsibleRunner(collection_root=tmp_path)
     with pytest.raises(RunnerError, match="Failed to start"):
         await runner.run_playbook("validate.yml")
+
+
+@pytest.mark.asyncio
+async def test_run_playbook_merges_env_when_provided(
+    tmp_path: Path, monkeypatch
+) -> None:
+    captured_calls: list[dict[str, Any]] = []
+
+    async def _fake_exec(*args: str, **kwargs: Any) -> _FakeProcess:
+        captured_calls.append({"args": list(args), "kwargs": kwargs})
+        return _FakeProcess([b"PLAY [validate]\n"], returncode=0)
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", _fake_exec)
+    monkeypatch.setenv("RPMBUILD_TEST_SENTINEL", "present")
+
+    runner = AnsibleRunner(collection_root=tmp_path)
+    await runner.run_playbook(
+        "validate.yml",
+        ee_mode=True,
+        env={"RPMBUILD_REPO_DIR": "/tmp/target-repo"},
+    )
+
+    passed_env = captured_calls[0]["kwargs"]["env"]
+    assert passed_env is not None
+    assert passed_env["RPMBUILD_REPO_DIR"] == "/tmp/target-repo"
+    assert passed_env["RPMBUILD_TEST_SENTINEL"] == "present"
+
+
+@pytest.mark.asyncio
+async def test_run_playbook_leaves_env_none_by_default(
+    tmp_path: Path, monkeypatch
+) -> None:
+    captured_calls: list[dict[str, Any]] = []
+
+    async def _fake_exec(*args: str, **kwargs: Any) -> _FakeProcess:
+        captured_calls.append({"args": list(args), "kwargs": kwargs})
+        return _FakeProcess([b"PLAY [validate]\n"], returncode=0)
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", _fake_exec)
+
+    runner = AnsibleRunner(collection_root=tmp_path)
+    await runner.run_playbook("validate.yml")
+
+    assert captured_calls[0]["kwargs"].get("env") is None
