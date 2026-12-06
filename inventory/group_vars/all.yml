@@ -1,7 +1,7 @@
 ---
-rpmbuild_repo_dir: "{{ lookup('env', 'RPMBUILD_REPO_DIR') | default('', true) }}"
-rpmbuild_copr_owner: "{{ lookup('env', 'COPR_OWNER') | default('', true) }}"
-rpmbuild_copr_project: "{{ lookup('env', 'COPR_PROJECT') | default('', true) }}"
-rpmbuild_git_owner: "{{ lookup('env', 'GITHUB_OWNER') | default('', true) }}"
-rpmbuild_git_repo: "{{ lookup('env', 'GITHUB_REPO') | default('', true) }}"
-rpmbuild_packager: "{{ lookup('env', 'RPMBUILD_PACKAGER') | default('', true) }}"
+rpmbuilder_repo_dir: "{{ lookup('env', 'RPMBUILDER_REPO_DIR') | default('', true) }}"
+rpmbuilder_copr_owner: "{{ lookup('env', 'COPR_OWNER') | default('', true) }}"
+rpmbuilder_copr_project: "{{ lookup('env', 'COPR_PROJECT') | default('', true) }}"
+rpmbuilder_git_owner: "{{ lookup('env', 'GITHUB_OWNER') | default('', true) }}"
+rpmbuilder_git_repo: "{{ lookup('env', 'GITHUB_REPO') | default('', true) }}"
+rpmbuilder_packager: "{{ lookup('env', 'RPMBUILDER_PACKAGER') | default('', true) }}"

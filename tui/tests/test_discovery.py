@@ -3,8 +3,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from rpmbuild_tui.context import find_collection_root
-from rpmbuild_tui.services.discovery import (
+from rpmbuilder_tui.context import find_collection_root
+from rpmbuilder_tui.services.discovery import (
     PackageInfo,
     _build_package_info,
     discover_packages,
@@ -49,8 +49,8 @@ def test_discover_packages_with_regex_fallback(tmp_path: Path, monkeypatch) -> N
         },
     )
 
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_RPMSPEC", False)
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_SPECFILE", False)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_RPMSPEC", False)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_SPECFILE", False)
 
     collection_root = find_collection_root()
     packages = discover_packages(repo, collection_root=collection_root)
@@ -83,8 +83,8 @@ def test_discover_packages_non_git_fallback(tmp_path: Path, monkeypatch) -> None
         git_init=False,
     )
 
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_RPMSPEC", False)
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_SPECFILE", False)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_RPMSPEC", False)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_SPECFILE", False)
 
     packages = discover_packages(repo, collection_root=find_collection_root())
 
@@ -124,10 +124,10 @@ def test_discover_packages_with_filter_and_rpmspec_backend(
         def query_spec_tags(spec_path: Path, query_fmt: str) -> list[str]:
             return [spec_path.stem, "9.9.9", "2.fc42", "From rpmspec"]
 
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_RPMSPEC", True)
-    monkeypatch.setattr("rpmbuild_tui.services.discovery._HAS_SPECFILE", False)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_RPMSPEC", True)
+    monkeypatch.setattr("rpmbuilder_tui.services.discovery._HAS_SPECFILE", False)
     monkeypatch.setattr(
-        "rpmbuild_tui.services.discovery.load_module_util",
+        "rpmbuilder_tui.services.discovery.load_module_util",
         lambda name, _root: _FakeSpecMod() if name == "spec" else None,
     )
 

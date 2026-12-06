@@ -4,7 +4,7 @@
     that:
       - vendor_repo_dir is defined
       - vendor_repo_dir | length > 0
-    fail_msg: "vendor_repo_dir (or rpmbuild_repo_dir) must be set to a non-empty directory path."
+    fail_msg: "vendor_repo_dir (or rpmbuilder_repo_dir) must be set to a non-empty directory path."
 
 - name: Stat target vendor_repo_dir
   ansible.builtin.stat:

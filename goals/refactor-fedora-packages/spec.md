@@ -1,14 +1,14 @@
-# Design Specification: `syncopated.rpmbuild` Collection Refactor (`refactor-fedora-packages`)
+# Design Specification: `syncopated.rpmbuilder` Collection Refactor (`refactor-fedora-packages`)
 
 **Goal Slug**: `goals/refactor-fedora-packages/`  
-**Collection**: `syncopated.rpmbuild`  
-**Contract Sources**: `facts.md`, `facts.meta.json`, `plan.md`, `skills/rpmbuild-conventions/SKILL.md`
+**Collection**: `syncopated.rpmbuilder`  
+**Contract Sources**: `facts.md`, `facts.meta.json`, `plan.md`, `skills/rpmbuilder-conventions/SKILL.md`
 
 ---
 
 ## 1. Goal Alignment & Scope
 
-This specification defines the target architecture for transforming `/home/b08x/WorkspaceV3/Syncopated/ansibles/rpmbuild` from a host-centric playbook repository (`roles/builder`, `roles/packages`, `scripts/`) into a repo-agnostic Ansible Collection (`syncopated.rpmbuild`) aligned with `fedora-packages` workflows.
+This specification defines the target architecture for transforming `/home/b08x/WorkspaceV3/Syncopated/ansibles/rpmbuilder` from a host-centric playbook repository (`roles/builder`, `roles/packages`, `scripts/`) into a repo-agnostic Ansible Collection (`syncopated.rpmbuilder`) aligned with `fedora-packages` workflows.
 
 ### Affected Components
 
@@ -25,7 +25,7 @@ This specification defines the target architecture for transforming `/home/b08x/
   - `roles/copr/` — COPR project setup, SCM package registration, build trigger/watch, build pruning, badge/README updates
 - **Entry Playbooks (Pure Controllers)**:
   - `playbooks/{tooling,scaffold,validate,vendor,copr}.yml`
-  - `rpmbuild.yml` (optional root entrypoint or removed/replaced per Step 8; if retained, pure controller importing `playbooks/*.yml` or targeting `localhost`)
+  - `rpmbuilder.yml` (optional root entrypoint or removed/replaced per Step 8; if retained, pure controller importing `playbooks/*.yml` or targeting `localhost`)
 - **Host Groups**:
   - `localhost` (default controller / EE runner target via `ansible_connection: local`) and `builder` group (`gir`, `tinybot`, `localhost`) for hosts running containerized tooling or privileged `mock` escape-hatch builds.
 - **Unit Tests**:
@@ -39,8 +39,8 @@ This specification defines the target architecture for transforming `/home/b08x/
 ## 2. Collection Layout
 
 ```text
-ansibles/rpmbuild/
-├── galaxy.yml                          # namespace: syncopated, name: rpmbuild
+ansibles/rpmbuilder/
+├── galaxy.yml                          # namespace: syncopated, name: rpmbuilder
 ├── meta/
 │   └── runtime.yml                     # requires_ansible: ">=2.15.0"
 ├── execution-environment.yml           # EE v3 (Fedora Rawhide + RPM/COPR toolchain)
@@ -52,7 +52,7 @@ ansibles/rpmbuild/
 ├── inventory/
 │   ├── hosts.yml                       # builder group (gir, tinybot, localhost)
 │   └── group_vars/
-│       └── all.yml                     # Tier 1 repo-agnostic rpmbuild_* variables
+│       └── all.yml                     # Tier 1 repo-agnostic rpmbuilder_* variables
 ├── playbooks/
 │   ├── tooling.yml                     # Pure controller -> role: tooling
 │   ├── scaffold.yml                    # Pure controller -> role: scaffold
@@ -138,7 +138,7 @@ ansibles/rpmbuild/
 ### Collection Metadata & EE v3 Contracts
 
 - **`galaxy.yml`**:
-  - `namespace: syncopated`, `name: rpmbuild`, `version: 1.0.0`, `readme: README.md`
+  - `namespace: syncopated`, `name: rpmbuilder`, `version: 1.0.0`, `readme: README.md`
   - `dependencies`: `containers.podman: ">=1.15.0"`
 - **`meta/runtime.yml`**:
   - `requires_ansible: ">=2.15.0"`
@@ -149,12 +149,12 @@ ansibles/rpmbuild/
   - `dependencies.system`: `copr-cli`, `python3-copr`, `rpkg`, `rpmdevtools`, `rpmlint`, `mock`, `python3-specfile`, `golang`, `cargo`, `rust-packaging`, `go-vendor-tools`, `pyproject-rpm-macros`, `cargo-rpm-macros`, `git`, `make`, `curl` (with `dnf` `--nodocs --setopt=install_weak_deps=0`)
   - `options.package_manager_path: /usr/bin/dnf5`
 - **`ansible-navigator.yml`**:
-  - `execution-environment.image: syncopated/rpmbuild-ee:dev`
+  - `execution-environment.image: syncopated/rpmbuilder-ee:dev`
   - `execution-environment.pull.policy: missing`
   - `execution-environment.container-engine: podman`
   - `execution-environment.volume-mounts`:
     - `${HOME}/.config/copr:/root/.config/copr:ro,Z` (read-only COPR credentials)
-    - `${RPMBUILD_REPO_DIR:-.}:/workspace/repo:Z` (target package repository)
+    - `${RPMBUILDER_REPO_DIR:-.}:/workspace/repo:Z` (target package repository)
 
 ---
 
@@ -162,9 +162,9 @@ ansibles/rpmbuild/
 
 | Fact ID | Accepted Fact Summary | Satisfying Design Component |
 |---|---|---|
-| `fact-1` | Valid Ansible Collection (`galaxy.yml` `syncopated.rpmbuild`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`) | Section 2 collection skeleton; verified via `ansible-galaxy collection build --force` and `ansible-test sanity`. |
+| `fact-1` | Valid Ansible Collection (`galaxy.yml` `syncopated.rpmbuilder`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`) | Section 2 collection skeleton; verified via `ansible-galaxy collection build --force` and `ansible-test sanity`. |
 | `fact-2` | Legacy `roles/builder`, `roles/packages`, `scripts/` removed and replaced by `tooling`, `scaffold`, `validate`, `vendor`, `copr`; `goals/copr-plugin-modules/` preserved | Section 1 & Step 8 cleanup; 5 new roles + 5 entry playbooks; `goals/copr-plugin-modules/` untouched. |
-| `fact-3` | All roles repo-agnostic (`rpmbuild_repo_dir`), parameterized COPR/GitHub owners/projects (no hardcoded personal owners), validated in `tasks/assert.yml` | Section 4 Tier 1 variables (`rpmbuild_*`, empty/env-driven defaults, no hardcoded personal owners) + Section 7 `tasks/assert.yml` in every role. |
+| `fact-3` | All roles repo-agnostic (`rpmbuilder_repo_dir`), parameterized COPR/GitHub owners/projects (no hardcoded personal owners), validated in `tasks/assert.yml` | Section 4 Tier 1 variables (`rpmbuilder_*`, empty/env-driven defaults, no hardcoded personal owners) + Section 7 `tasks/assert.yml` in every role. |
 | `fact-4` | EE v3 (`execution-environment.yml` + `ansible-navigator.yml`) packaging Fedora Rawhide RPM toolchain matching `fedora-packages/Containerfile` | Section 2 EE v3 spec with `fedora:rawhide` base and all 12+ required RPM/language toolchain packages. |
 | `fact-5` | `tooling` role manages containerized execution (`containers.podman` / EE verification) + opt-in privileged `mock` escape-hatch | `roles/tooling/` (`container.yml` + `mock_escape.yml` gated by `tooling_mock_escape_enabled: false`). |
 | `fact-6` | `scaffold` role initializes/syncs `.copr/Makefile`, `.githooks/`, `.github/workflows/` (`validate`, `autoupdate`, `badges`), 12 spec templates, and scaffolds `packages/<name>/` | `roles/scaffold/` (`repo_files.yml`, `workflows.yml`, `new_package.yml`) + 12 Jinja2 spec templates matching `fedora-packages/templates/*.spec.tpl`. |
@@ -179,16 +179,16 @@ ansibles/rpmbuild/
 
 ### Tier 1: Global / Inventory / Play-Level (`inventory/group_vars/all.yml`)
 
-Unprefixed/repo-global `rpmbuild_*` variables (no hardcoded personal owners; empty string defaults or env lookups so `tasks/assert.yml` fails fast if unset when required):
+Unprefixed/repo-global `rpmbuilder_*` variables (no hardcoded personal owners; empty string defaults or env lookups so `tasks/assert.yml` fails fast if unset when required):
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `rpmbuild_repo_dir` | `path` | `{{ lookup('env', 'RPMBUILD_REPO_DIR') \| default('', true) }}` | Absolute path to target RPM spec repository |
-| `rpmbuild_copr_owner` | `str` | `{{ lookup('env', 'COPR_OWNER') \| default('', true) }}` | COPR owner / FAS username |
-| `rpmbuild_copr_project` | `str` | `{{ lookup('env', 'COPR_PROJECT') \| default('', true) }}` | COPR project name |
-| `rpmbuild_git_owner` | `str` | `{{ lookup('env', 'GITHUB_OWNER') \| default('', true) }}` | Git host owner/organization |
-| `rpmbuild_git_repo` | `str` | `{{ lookup('env', 'GITHUB_REPO') \| default('', true) }}` | Git repository name |
-| `rpmbuild_packager` | `str` | `{{ lookup('env', 'RPMBUILD_PACKAGER') \| default('', true) }}` | Packager identity (`Name <email>`) for `%changelog` |
+| `rpmbuilder_repo_dir` | `path` | `{{ lookup('env', 'RPMBUILDER_REPO_DIR') \| default('', true) }}` | Absolute path to target RPM spec repository |
+| `rpmbuilder_copr_owner` | `str` | `{{ lookup('env', 'COPR_OWNER') \| default('', true) }}` | COPR owner / FAS username |
+| `rpmbuilder_copr_project` | `str` | `{{ lookup('env', 'COPR_PROJECT') \| default('', true) }}` | COPR project name |
+| `rpmbuilder_git_owner` | `str` | `{{ lookup('env', 'GITHUB_OWNER') \| default('', true) }}` | Git host owner/organization |
+| `rpmbuilder_git_repo` | `str` | `{{ lookup('env', 'GITHUB_REPO') \| default('', true) }}` | Git repository name |
+| `rpmbuilder_packager` | `str` | `{{ lookup('env', 'RPMBUILDER_PACKAGER') \| default('', true) }}` | Packager identity (`Name <email>`) for `%changelog` |
 
 ### Tier 2: Role-Scoped Variables (`roles/<role>/defaults/main.yml` & `vars/main.yml`)
 
@@ -196,8 +196,8 @@ Every role-scoped variable is strictly prefixed with `<role>_`. Every role defin
 
 #### `roles/tooling/` (`tooling_`)
 - `tooling_assert_enabled: true`
-- `tooling_repo_dir: "{{ rpmbuild_repo_dir }}"`
-- `tooling_ee_image: "syncopated/rpmbuild-ee:dev"`
+- `tooling_repo_dir: "{{ rpmbuilder_repo_dir }}"`
+- `tooling_ee_image: "syncopated/rpmbuilder-ee:dev"`
 - `tooling_container_engine: "podman"`
 - `tooling_verify_ee: true`
 - `tooling_sync_container_files: false` (opt-in sync of `Containerfile` / `compose.yml` into `tooling_repo_dir`)
@@ -210,12 +210,12 @@ Every role-scoped variable is strictly prefixed with `<role>_`. Every role defin
 
 #### `roles/scaffold/` (`scaffold_`)
 - `scaffold_assert_enabled: true`
-- `scaffold_repo_dir: "{{ rpmbuild_repo_dir }}"`
-- `scaffold_copr_owner: "{{ rpmbuild_copr_owner }}"`
-- `scaffold_copr_project: "{{ rpmbuild_copr_project }}"`
-- `scaffold_git_owner: "{{ rpmbuild_git_owner }}"`
-- `scaffold_git_repo: "{{ rpmbuild_git_repo }}"`
-- `scaffold_packager: "{{ rpmbuild_packager }}"`
+- `scaffold_repo_dir: "{{ rpmbuilder_repo_dir }}"`
+- `scaffold_copr_owner: "{{ rpmbuilder_copr_owner }}"`
+- `scaffold_copr_project: "{{ rpmbuilder_copr_project }}"`
+- `scaffold_git_owner: "{{ rpmbuilder_git_owner }}"`
+- `scaffold_git_repo: "{{ rpmbuilder_git_repo }}"`
+- `scaffold_packager: "{{ rpmbuilder_packager }}"`
 - `scaffold_sync_repo_files: true` (`.copr/Makefile`, `.githooks/*`)
 - `scaffold_sync_workflows: true` (`.github/workflows/{validate,autoupdate,badges}.yml`)
 - `scaffold_sync_templates: true` (12 spec templates)
@@ -227,7 +227,7 @@ Every role-scoped variable is strictly prefixed with `<role>_`. Every role defin
 
 #### `roles/validate/` (`validate_`)
 - `validate_assert_enabled: true`
-- `validate_repo_dir: "{{ rpmbuild_repo_dir }}"`
+- `validate_repo_dir: "{{ rpmbuilder_repo_dir }}"`
 - `validate_packages: []` (empty = all git-tracked packages)
 - `validate_run_lint: true`
 - `validate_run_invariants: true`
@@ -240,21 +240,21 @@ Every role-scoped variable is strictly prefixed with `<role>_`. Every role defin
 
 #### `roles/vendor/` (`vendor_`)
 - `vendor_assert_enabled: true`
-- `vendor_repo_dir: "{{ rpmbuild_repo_dir }}"`
+- `vendor_repo_dir: "{{ rpmbuilder_repo_dir }}"`
 - `vendor_package: ""` (target package name for bump/vendor)
 - `vendor_bump_version: ""` (when non-empty, runs `rpm_bump`)
-- `vendor_packager: "{{ rpmbuild_packager }}"`
+- `vendor_packager: "{{ rpmbuilder_packager }}"`
 - `vendor_run_vendor: true` (runs `rpm_vendor` when vendoring is applicable)
 - `vendor_force: false` (ignores `.vendor-ok` fingerprint cache and forces re-vendor / re-bump)
 - `vars/main.yml`: `vendor_supported_ecosystems` (`[rust, go, node, python, zig]`)
 
 #### `roles/copr/` (`copr_`)
 - `copr_assert_enabled: true`
-- `copr_repo_dir: "{{ rpmbuild_repo_dir }}"`
-- `copr_owner: "{{ rpmbuild_copr_owner }}"`
-- `copr_project: "{{ rpmbuild_copr_project }}"`
-- `copr_git_owner: "{{ rpmbuild_git_owner }}"`
-- `copr_git_repo: "{{ rpmbuild_git_repo }}"`
+- `copr_repo_dir: "{{ rpmbuilder_repo_dir }}"`
+- `copr_owner: "{{ rpmbuilder_copr_owner }}"`
+- `copr_project: "{{ rpmbuilder_copr_project }}"`
+- `copr_git_owner: "{{ rpmbuilder_git_owner }}"`
+- `copr_git_repo: "{{ rpmbuilder_git_repo }}"`
 - `copr_config_file: "{{ lookup('env', 'HOME') }}/.config/copr"`
 - `copr_arches: ["x86_64"]`
 - `copr_setup_project: false`
@@ -337,29 +337,29 @@ Strict build lines enforced across all roles and playbooks:
 | `scaffold` | `new_package.yml` | Creates `packages/<name>/` and renders `<kind>.spec.j2` | 3 | ~35 |
 | `validate` | `main.yml` | Dispatches `assert`, `lint`, `invariants`, `srpm`, `prune` | 5 | ~40 |
 | `validate` | `assert.yml` | Validates `validate_repo_dir` exists and is a git repo | 4 | ~35 |
-| `validate` | `lint.yml` | Invokes `syncopated.rpmbuild.rpm_lint` | 2 | ~20 |
-| `validate` | `invariants.yml` | Invokes `syncopated.rpmbuild.rpm_invariants` | 2 | ~20 |
-| `validate` | `srpm.yml` | Invokes `syncopated.rpmbuild.rpm_srpm` | 2 | ~20 |
-| `validate` | `prune.yml` | Invokes `syncopated.rpmbuild.rpm_prune_sources` | 2 | ~20 |
+| `validate` | `lint.yml` | Invokes `syncopated.rpmbuilder.rpm_lint` | 2 | ~20 |
+| `validate` | `invariants.yml` | Invokes `syncopated.rpmbuilder.rpm_invariants` | 2 | ~20 |
+| `validate` | `srpm.yml` | Invokes `syncopated.rpmbuilder.rpm_srpm` | 2 | ~20 |
+| `validate` | `prune.yml` | Invokes `syncopated.rpmbuilder.rpm_prune_sources` | 2 | ~20 |
 | `vendor` | `main.yml` | Dispatches `assert`, `bump`, `vendor` | 3 | ~25 |
 | `vendor` | `assert.yml` | Validates `vendor_repo_dir`, `vendor_package`, `vendor_packager` (when bumping) | 4 | ~35 |
-| `vendor` | `bump.yml` | Invokes `syncopated.rpmbuild.rpm_bump` | 2 | ~20 |
-| `vendor` | `vendor.yml` | Invokes `syncopated.rpmbuild.rpm_vendor` | 2 | ~20 |
+| `vendor` | `bump.yml` | Invokes `syncopated.rpmbuilder.rpm_bump` | 2 | ~20 |
+| `vendor` | `vendor.yml` | Invokes `syncopated.rpmbuilder.rpm_vendor` | 2 | ~20 |
 | `copr` | `main.yml` | Dispatches `assert`, `project`, `package`, `build`, `prune`, `badges` | 6 | ~50 |
 | `copr` | `assert.yml` | Validates `copr_owner`, `copr_project`, `copr_config_file`, git owner/repo | 5 | ~45 |
-| `copr` | `project.yml` | Invokes `syncopated.rpmbuild.copr_project` | 2 | ~20 |
-| `copr` | `package.yml` | Invokes `syncopated.rpmbuild.copr_package` (`state: present`) | 2 | ~20 |
-| `copr` | `build.yml` | Invokes `syncopated.rpmbuild.copr_package` (`state: built`, `watch`) | 2 | ~20 |
-| `copr` | `prune.yml` | Invokes `syncopated.rpmbuild.copr_prune_builds` | 2 | ~20 |
-| `copr` | `badges.yml` | Invokes `syncopated.rpmbuild.copr_badges` | 2 | ~20 |
+| `copr` | `project.yml` | Invokes `syncopated.rpmbuilder.copr_project` | 2 | ~20 |
+| `copr` | `package.yml` | Invokes `syncopated.rpmbuilder.copr_package` (`state: present`) | 2 | ~20 |
+| `copr` | `build.yml` | Invokes `syncopated.rpmbuilder.copr_package` (`state: built`, `watch`) | 2 | ~20 |
+| `copr` | `prune.yml` | Invokes `syncopated.rpmbuilder.copr_prune_builds` | 2 | ~20 |
+| `copr` | `badges.yml` | Invokes `syncopated.rpmbuilder.copr_badges` | 2 | ~20 |
 
 ### Entry Playbooks (Pure Controllers)
 
-- `playbooks/tooling.yml` -> `roles: [syncopated.rpmbuild.tooling]`
-- `playbooks/scaffold.yml` -> `roles: [syncopated.rpmbuild.scaffold]`
-- `playbooks/validate.yml` -> `roles: [syncopated.rpmbuild.validate]`
-- `playbooks/vendor.yml` -> `roles: [syncopated.rpmbuild.vendor]`
-- `playbooks/copr.yml` -> `roles: [syncopated.rpmbuild.copr]`
+- `playbooks/tooling.yml` -> `roles: [syncopated.rpmbuilder.tooling]`
+- `playbooks/scaffold.yml` -> `roles: [syncopated.rpmbuilder.scaffold]`
+- `playbooks/validate.yml` -> `roles: [syncopated.rpmbuilder.validate]`
+- `playbooks/vendor.yml` -> `roles: [syncopated.rpmbuilder.vendor]`
+- `playbooks/copr.yml` -> `roles: [syncopated.rpmbuilder.copr]`
 
 ---
 
@@ -383,9 +383,9 @@ Every role's `tasks/assert.yml` is imported first in `tasks/main.yml` and gated 
 - **Handlers**: None required for stateless repo/API operations (`scaffold` writes static repo files; `tooling` uses `containers.podman` / on-demand containers rather than persistent systemd services).
 
 ### Security & Privilege Boundaries
-- **Unprivileged default**: Everyday EE runs mount `~/.config/copr` read-only (`:ro,Z`) and `rpmbuild_repo_dir` at `/workspace/repo:Z`.
+- **Unprivileged default**: Everyday EE runs mount `~/.config/copr` read-only (`:ro,Z`) and `rpmbuilder_repo_dir` at `/workspace/repo:Z`.
 - **Privileged `mock` isolation**: `tooling_mock_escape_enabled` defaults to `false`; privileged `mock` (`CAP_SYS_ADMIN`) is never invoked by `validate`, `vendor`, `scaffold`, or `copr`.
-- **No hardcoded credentials or personal owners**: All identities (`rpmbuild_copr_owner`, `rpmbuild_git_owner`, `rpmbuild_packager`) are parameterized in Tier 1/env.
+- **No hardcoded credentials or personal owners**: All identities (`rpmbuilder_copr_owner`, `rpmbuilder_git_owner`, `rpmbuilder_packager`) are parameterized in Tier 1/env.
 - **Check-mode safety**: All 10 custom modules implement `supports_check_mode=True` with structured `diff` output for mutating operations (`rpm_prune_sources`, `rpm_bump`, `copr_project`, `copr_package`, `copr_prune_builds`, `copr_badges`).
 
 ---
@@ -393,13 +393,13 @@ Every role's `tasks/assert.yml` is imported first in `tasks/main.yml` and gated 
 ## 8. Gherkin Acceptance Criteria
 
 ```gherkin
-Feature: syncopated.rpmbuild Collection Structure & Legacy Cleanup (fact-1, fact-2)
+Feature: syncopated.rpmbuilder Collection Structure & Legacy Cleanup (fact-1, fact-2)
 
   Scenario: Collection builds cleanly with galaxy.yml and meta/runtime.yml
-    Given the repository contains galaxy.yml with namespace "syncopated" and name "rpmbuild"
+    Given the repository contains galaxy.yml with namespace "syncopated" and name "rpmbuilder"
     And meta/runtime.yml specifies requires_ansible ">=2.15.0"
     When I run "ansible-galaxy collection build --force"
-    Then the build exits 0 and produces a syncopated-rpmbuild-*.tar.gz archive
+    Then the build exits 0 and produces a syncopated-rpmbuilder-*.tar.gz archive
 
   Scenario: Legacy roles and scripts are removed while historical goals remain
     Given the refactor is complete
@@ -409,8 +409,8 @@ Feature: syncopated.rpmbuild Collection Structure & Legacy Cleanup (fact-1, fact
 
 Feature: Repo-Agnostic Parameterization & Pre-Flight Assertions (fact-3)
 
-  Scenario: Roles fail fast when rpmbuild_repo_dir or required owners are unset
-    Given rpmbuild_repo_dir is empty or points to a nonexistent path
+  Scenario: Roles fail fast when rpmbuilder_repo_dir or required owners are unset
+    Given rpmbuilder_repo_dir is empty or points to a nonexistent path
     When I run any entry playbook with "--tags assert"
     Then tasks/assert.yml fails with a clear assertion error before any mutation occurs
 
@@ -423,12 +423,12 @@ Feature: Execution Environment v3 & Tooling Role (fact-4, fact-5)
 
   Scenario: EE v3 definition matches Fedora Rawhide RPM toolchain
     Given execution-environment.yml (version 3) and ansible-navigator.yml
-    When I run "ansible-builder create" or "ansible-builder build --tag syncopated/rpmbuild-ee:dev"
+    When I run "ansible-builder create" or "ansible-builder build --tag syncopated/rpmbuilder-ee:dev"
     Then the Containerfile uses fedora:rawhide and includes copr-cli, rpkg, rpmdevtools, rpmlint, mock, python3-specfile, golang, cargo, rust-packaging, go-vendor-tools, pyproject-rpm-macros, and cargo-rpm-macros
 
   Scenario: Tooling role verifies EE and keeps privileged mock opt-in
     Given tooling_mock_escape_enabled is false (default)
-    When I run playbooks/tooling.yml against a valid rpmbuild_repo_dir
+    When I run playbooks/tooling.yml against a valid rpmbuilder_repo_dir
     Then container/EE verification executes without privileged mock escalation
     And rerunning playbooks/tooling.yml produces changed=0 (idempotent)
 
@@ -453,8 +453,8 @@ Feature: Validate Role & Custom Modules (fact-7)
 Feature: Vendor Role & Custom Modules (fact-8)
 
   Scenario: Vendor bumps spec version/release/changelog and vendors offline sources
-    Given a fixture Rust/Go/Python/Zig package spec in rpmbuild_repo_dir
-    When rpm_bump runs with a target version and rpmbuild_packager
+    Given a fixture Rust/Go/Python/Zig package spec in rpmbuilder_repo_dir
+    When rpm_bump runs with a target version and rpmbuilder_packager
     Then Version, Release, and %changelog are updated via python3-specfile and check_mode returns a unified diff
     And rpm_vendor generates offline vendor archives and skips unchanged inputs via .vendor-ok unless vendor_force=true
 
@@ -471,7 +471,7 @@ Feature: COPR Role & Custom Modules (fact-9)
 Feature: Modularity Budgets & Collection Quality Gates (fact-10)
 
   Scenario: All roles and playbooks pass lint, syntax, sanity, and Sandi Metz budgets
-    Given the complete syncopated.rpmbuild collection
+    Given the complete syncopated.rpmbuilder collection
     When I run "ansible-lint", "ansible-playbook playbooks/*.yml --syntax-check", and "ansible-test sanity"
     Then all checks exit 0 with zero errors
     And every role task file has <= 100 lines and <= 10 tasks

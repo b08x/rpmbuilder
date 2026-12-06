@@ -36,11 +36,11 @@ author:
 
 EXAMPLES = r"""
 - name: Lint all package specs in repository
-  syncopated.rpmbuild.rpm_lint:
+  syncopated.rpmbuilder.rpm_lint:
     repo_dir: /workspace/repo
 
 - name: Lint specific packages
-  syncopated.rpmbuild.rpm_lint:
+  syncopated.rpmbuilder.rpm_lint:
     repo_dir: /workspace/repo
     packages:
       - my-tool

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from rpmbuild_tui._module_utils import load_module_util
-from rpmbuild_tui.context import find_collection_root
+from rpmbuilder_tui._module_utils import load_module_util
+from rpmbuilder_tui.context import find_collection_root
 
 __all__ = [
     "DiscoveryError",
@@ -223,7 +223,7 @@ def list_scaffold_templates(collection_root: Path) -> list[str]:
     """List available scaffold spec template kinds from the collection.
 
     Args:
-        collection_root: Root directory of the ``syncopated.rpmbuild`` collection.
+        collection_root: Root directory of the ``syncopated.rpmbuilder`` collection.
 
     Returns:
         List of template kind names (e.g. ``["bin", "bun", ...]``).

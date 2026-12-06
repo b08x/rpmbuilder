@@ -40,12 +40,12 @@ author:
 
 EXAMPLES = r"""
 - name: Build SRPMs for all packages
-  syncopated.rpmbuild.rpm_srpm:
+  syncopated.rpmbuilder.rpm_srpm:
     repo_dir: /workspace/repo
     outdir: /tmp/srpm
 
 - name: Build SRPM for a single package
-  syncopated.rpmbuild.rpm_srpm:
+  syncopated.rpmbuilder.rpm_srpm:
     repo_dir: /workspace/repo
     packages:
       - my-tool
@@ -77,7 +77,7 @@ from typing import Any
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils.repo import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils.repo import (
         discover_package_dirs,
     )
 except ImportError:  # pragma: no cover - local dev / direct PYTHONPATH fallback

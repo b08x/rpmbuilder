@@ -1,10 +1,10 @@
 # Facts
 
-- The TUI lives in tui/ as a uv-managed Python package (tui/pyproject.toml) exposing the rpmbuild-tui console script with --repo-dir, --copr-owner, --copr-project, --ee, and --check flags.
-- On startup, the app resolves context from CLI flags, environment variables (RPMBUILD_REPO_DIR, COPR_OWNER, COPR_PROJECT), git remote metadata via plugins/module_utils/repo.py, and ~/.config/copr.
+- The TUI lives in tui/ as a uv-managed Python package (tui/pyproject.toml) exposing the rpmbuilder-tui console script with --repo-dir, --copr-owner, --copr-project, --ee, and --check flags.
+- On startup, the app resolves context from CLI flags, environment variables (RPMBUILDER_REPO_DIR, COPR_OWNER, COPR_PROJECT), git remote metadata via plugins/module_utils/repo.py, and ~/.config/copr.
 - An in-TUI context switcher modal allows changing the target repository directory or COPR owner/project without restarting the application.
 - The workspace has three main tabs (Packages, COPR, Repo & Tooling) and a collapsible live Ansible output drawer that streams stdout/stderr from playbook runs.
-- The Packages tab lists discovered packages in RPMBUILD_REPO_DIR (name, version, release, template/type) using plugins/module_utils/ and supports Add Package (picking from the 12 scaffold templates), Validate, Bump & Vendor, and Prune Sources.
+- The Packages tab lists discovered packages in RPMBUILDER_REPO_DIR (name, version, release, template/type) using plugins/module_utils/ and supports Add Package (picking from the 12 scaffold templates), Validate, Bump & Vendor, and Prune Sources.
 - The COPR tab lists COPR projects for the active owner, supports creating or updating a project (chroots, description, instructions), managing SCM packages and triggering builds, pruning old builds, and syncing badges.
 - The Repo & Tooling tab initializes or syncs repo-level scaffolding (.copr/Makefile, .githooks, .github/workflows) and runs tooling / Execution Environment diagnostics.
 - Mutating operations execute via the collection's playbooks (ansible-playbook by default, or ansible-navigator EE when --ee or the in-TUI EE toggle is active), never duplicating role logic in the TUI.

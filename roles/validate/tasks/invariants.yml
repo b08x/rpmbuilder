@@ -1,6 +1,6 @@
 ---
 - name: Run pure-Python RPM package invariant checks
-  syncopated.rpmbuild.rpm_invariants:
+  syncopated.rpmbuilder.rpm_invariants:
     repo_dir: "{{ validate_repo_dir }}"
     packages: "{{ validate_packages }}"
   register: _validate_invariants_result

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rpmbuild_tui.cli import build_parser, main
-from rpmbuild_tui.context import AppContext
+from rpmbuilder_tui.cli import build_parser, main
+from rpmbuilder_tui.context import AppContext
 
 
 def _init_git_repo(repo_dir: Path, remote_url: str) -> None:
@@ -27,12 +27,12 @@ def test_resolve_cli_flags_override_env_and_git(tmp_path: Path) -> None:
     copr_cfg.write_text("[copr-cli]\nusername = ini-owner\n", encoding="utf-8")
 
     env = {
-        "RPMBUILD_REPO_DIR": str(tmp_path / "other"),
+        "RPMBUILDER_REPO_DIR": str(tmp_path / "other"),
         "COPR_OWNER": "env-owner",
         "COPR_PROJECT": "env-project",
         "GITHUB_OWNER": "env-gh-owner",
         "GITHUB_REPO": "env-gh-repo",
-        "RPMBUILD_PACKAGER": "Env Packager <env@example.com>",
+        "RPMBUILDER_PACKAGER": "Env Packager <env@example.com>",
     }
 
     ctx = AppContext.resolve(

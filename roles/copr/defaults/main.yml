@@ -1,10 +1,10 @@
 ---
 copr_assert_enabled: true
-copr_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
-copr_owner: "{{ rpmbuild_copr_owner | default('', true) }}"
-copr_project: "{{ rpmbuild_copr_project | default('', true) }}"
-copr_git_owner: "{{ rpmbuild_git_owner | default('', true) }}"
-copr_git_repo: "{{ rpmbuild_git_repo | default('', true) }}"
+copr_repo_dir: "{{ rpmbuilder_repo_dir | default('', true) }}"
+copr_owner: "{{ rpmbuilder_copr_owner | default('', true) }}"
+copr_project: "{{ rpmbuilder_copr_project | default('', true) }}"
+copr_git_owner: "{{ rpmbuilder_git_owner | default('', true) }}"
+copr_git_repo: "{{ rpmbuilder_git_repo | default('', true) }}"
 copr_git_host: "{{ lookup('env', 'GIT_HOST') | default('github.com', true) }}"
 copr_arches:
   - x86_64

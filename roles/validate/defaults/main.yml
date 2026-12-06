@@ -1,6 +1,6 @@
 ---
 validate_assert_enabled: true
-validate_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+validate_repo_dir: "{{ rpmbuilder_repo_dir | default('', true) }}"
 validate_packages: []
 validate_run_lint: true
 validate_run_invariants: true

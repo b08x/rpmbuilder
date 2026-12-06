@@ -1,21 +1,21 @@
-# Plan: Refactor `syncopated.rpmbuild` Collection to Mirror `fedora-packages`
+# Plan: Refactor `syncopated.rpmbuilder` Collection to Mirror `fedora-packages`
 
 ## Solution Approach
 
-Transform `ansibles/rpmbuild` from a host-centric playbook repository (`roles/builder`, `roles/packages`, `scripts/`) into a repo-agnostic Ansible Collection (`syncopated.rpmbuild`) that mirrors `fedora-packages` using pure Ansible YAML roles, custom Python Ansible modules (`plugins/modules/`, `plugins/module_utils/`), and a Fedora Rawhide Execution Environment v3 (`execution-environment.yml`). All roles operate on a parameterized `rpmbuild_repo_dir` with no hardcoded personal owners, enforce Sandi Metz modularity budgets (task files <= 100 lines / <= 10 tasks, tasks <= 5 operational lines / <= 4 module args, one primary role per play), and include `tasks/assert.yml` pre-flight validation.
+Transform `ansibles/rpmbuilder` from a host-centric playbook repository (`roles/builder`, `roles/packages`, `scripts/`) into a repo-agnostic Ansible Collection (`syncopated.rpmbuilder`) that mirrors `fedora-packages` using pure Ansible YAML roles, custom Python Ansible modules (`plugins/modules/`, `plugins/module_utils/`), and a Fedora Rawhide Execution Environment v3 (`execution-environment.yml`). All roles operate on a parameterized `rpmbuilder_repo_dir` with no hardcoded personal owners, enforce Sandi Metz modularity budgets (task files <= 100 lines / <= 10 tasks, tasks <= 5 operational lines / <= 4 module args, one primary role per play), and include `tasks/assert.yml` pre-flight validation.
 
 ## Ordered Execution Steps
 
 ### Step 1: Collection Skeleton & Execution Environment v3
 - **Files/Systems**:
-  - `galaxy.yml` (`namespace: syncopated`, `name: rpmbuild`, `dependencies: {containers.podman: ">=1.15.0"}`)
+  - `galaxy.yml` (`namespace: syncopated`, `name: rpmbuilder`, `dependencies: {containers.podman: ">=1.15.0"}`)
   - `meta/runtime.yml` (`requires_ansible: ">=2.15.0"`)
   - `execution-environment.yml` (EE v3 matching `fedora-packages/Containerfile`: `fedora:rawhide` base + `copr-cli`, `python3-copr`, `rpkg`, `rpmdevtools`, `rpmlint`, `mock`, `python3-specfile`, `golang`, `cargo`, `rust-packaging`, `go-vendor-tools`, `pyproject-rpm-macros`, `cargo-rpm-macros`, `ansible.posix`, `containers.podman`)
-  - `ansible-navigator.yml` (EE execution defaults, read-only `~/.config/copr` mount, `rpmbuild_repo_dir` volume mount)
+  - `ansible-navigator.yml` (EE execution defaults, read-only `~/.config/copr` mount, `rpmbuilder_repo_dir` volume mount)
   - `ansible.cfg` / `.ansible-lint` updates for collection layout
 - **Verification**:
   - `ansible-galaxy collection build --force` (validates `galaxy.yml` and collection metadata)
-  - `ansible-builder build --tag syncopated/rpmbuild-ee:dev --verbosity 2` (validates EE v3 build in Podman)
+  - `ansible-builder build --tag syncopated/rpmbuilder-ee:dev --verbosity 2` (validates EE v3 build in Podman)
 
 ### Step 2: Shared Python Module Utilities (`plugins/module_utils/`)
 - **Files/Systems**:
@@ -86,9 +86,9 @@ Transform `ansibles/rpmbuild` from a host-centric playbook repository (`roles/bu
 
 ### Step 8: Legacy Cleanup, Root Entrypoint & Collection QA
 - **Files/Systems**:
-  - Remove legacy `roles/builder/`, `roles/packages/`, `scripts/`, `results/`, and legacy `playbooks/builder.yml` / `rpmbuild.yml` (replace `rpmbuild.yml` or `playbooks/site.yml` as clean collection entrypoint if desired).
+  - Remove legacy `roles/builder/`, `roles/packages/`, `scripts/`, `results/`, and legacy `playbooks/builder.yml` / `rpmbuilder.yml` (replace `rpmbuilder.yml` or `playbooks/site.yml` as clean collection entrypoint if desired).
   - Preserve `goals/copr-plugin-modules/` as historical record.
-  - Cleanly update `README.md` and `AGENTS.md` to document `syncopated.rpmbuild` roles, modules, EE v3 usage, and test commands (clean rewrite with no legacy provenance or migration history).
+  - Cleanly update `README.md` and `AGENTS.md` to document `syncopated.rpmbuilder` roles, modules, EE v3 usage, and test commands (clean rewrite with no legacy provenance or migration history).
 - **Verification**:
   - `ansible-lint` across entire collection (0 errors, 0 warnings)
   - `ansible-test sanity` across `plugins/` and `roles/`

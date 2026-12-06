@@ -42,7 +42,7 @@ async def _emit_line(callback: LineCallback | None, line: str) -> None:
 
 
 class AnsibleRunner:
-    """Async subprocess runner for ``syncopated.rpmbuild`` playbooks."""
+    """Async subprocess runner for ``syncopated.rpmbuilder`` playbooks."""
 
     def __init__(self, *, collection_root: Path) -> None:
         """Initialize the runner with the collection root directory."""

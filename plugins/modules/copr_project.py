@@ -59,7 +59,7 @@ author:
 
 EXAMPLES = r"""
 - name: Create or update COPR project with x86_64 chroots
-  syncopated.rpmbuild.copr_project:
+  syncopated.rpmbuilder.copr_project:
     owner: myuser
     project: my-packages
     arches:
@@ -96,7 +96,7 @@ from typing import Any
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils import copr_api
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils import copr_api
 except ImportError:  # pragma: no cover - local pytest / direct execution
     from plugins.module_utils import copr_api
 

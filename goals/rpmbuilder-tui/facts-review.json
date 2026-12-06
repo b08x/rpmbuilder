@@ -1,11 +1,11 @@
 {
   "stage": "facts",
-  "title": "Textual TUI for syncopated.rpmbuild",
-  "goalSlug": "rpmbuild-tui",
+  "title": "Textual TUI for syncopated.rpmbuilder",
+  "goalSlug": "rpmbuilder-tui",
   "facts": [
     {
       "id": "fact-1",
-      "text": "The TUI lives in tui/ as a uv-managed Python package (tui/pyproject.toml) exposing the rpmbuild-tui console script with --repo-dir, --copr-owner, --copr-project, --ee, and --check flags.",
+      "text": "The TUI lives in tui/ as a uv-managed Python package (tui/pyproject.toml) exposing the rpmbuilder-tui console script with --repo-dir, --copr-owner, --copr-project, --ee, and --check flags.",
       "accepted": false,
       "removed": false,
       "recommendedAutomatedVerification": true,
@@ -13,7 +13,7 @@
     },
     {
       "id": "fact-2",
-      "text": "On startup, the app resolves context from CLI flags, environment variables (RPMBUILD_REPO_DIR, COPR_OWNER, COPR_PROJECT), git remote metadata via plugins/module_utils/repo.py, and ~/.config/copr.",
+      "text": "On startup, the app resolves context from CLI flags, environment variables (RPMBUILDER_REPO_DIR, COPR_OWNER, COPR_PROJECT), git remote metadata via plugins/module_utils/repo.py, and ~/.config/copr.",
       "accepted": false,
       "removed": false,
       "recommendedAutomatedVerification": true,
@@ -37,7 +37,7 @@
     },
     {
       "id": "fact-5",
-      "text": "The Packages tab lists discovered packages in RPMBUILD_REPO_DIR (name, version, release, template/type) using plugins/module_utils/ and supports Add Package (picking from the 12 scaffold templates), Validate, Bump & Vendor, and Prune Sources.",
+      "text": "The Packages tab lists discovered packages in RPMBUILDER_REPO_DIR (name, version, release, template/type) using plugins/module_utils/ and supports Add Package (picking from the 12 scaffold templates), Validate, Bump & Vendor, and Prune Sources.",
       "accepted": false,
       "removed": false,
       "recommendedAutomatedVerification": true,

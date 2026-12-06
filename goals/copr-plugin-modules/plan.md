@@ -13,7 +13,7 @@ In Phase 1, the work stays inside the existing mock workflow's boundary:
 1. **Create the `copr` role:** `roles/copr` with `tasks/`, `defaults/`, and `templates/`, responsible for installing `copr-cli` via `dnf install copr-cli` and nothing else (install path: Context7 `/fedora-copr/copr`, `messaging/docs/user_documentation.md`).
 2. **Deploy the authentication config:** template `~/.config/copr` with the `[copr-cli]` INI section — `username`, `login`, `token`, `copr_url` (Context7, `cli/copr_cli/README.rst`); (design decision) the role reads the token (e.g. variable `copr_token`) from Ansible vault or group vars; the value never enters the repository and must never be committed in plaintext. Check with `copr-cli whoami` (the gated subcommand — see first use in `goal.md`'s Done Condition).
 3. **Add `scripts/copr-build.sh`:** locate the SRPM in the mock result directory — `scripts/mock-build.sh` leaves build output to mock's default resultdir unless `-o/--resultdir` is passed, and the intermediate SRPM it builds from a spec is staged in a temporary `mktemp -d` directory the script deletes (or build it via `scripts/mock-build.sh` first), then run `copr-cli build <project> <srpm>` with `--chroot` and `--exclude-chroot` passthrough, so a single submission targets or excludes chroots (option semantics: Context7, `doc/release-notes/2021-01-21.rst`).
-4. **Wire into playbooks:** call the `copr` role from `rpmbuild.yml` behind a toggle variable (`copr_enabled: false` by default), so builders without a Copr token provision unchanged. Check with `ansible-playbook --syntax-check rpmbuild.yml`.
+4. **Wire into playbooks:** call the `copr` role from `rpmbuilder.yml` behind a toggle variable (`copr_enabled: false` by default), so builders without a Copr token provision unchanged. Check with `ansible-playbook --syntax-check rpmbuilder.yml`.
 5. **(Optional) Python client path:** where invoking the `copr-cli` binary as a subprocess is undesirable, use `copr.v3.Client.create_from_config_file()` with `project_proxy` / `build_proxy` instead of the CLI binary (Context7, `python/docs/ClientV3.rst`).
 
 ## Phase 2: Forgejo publishing adaptation
@@ -27,7 +27,7 @@ In Phase 2, the same built RPMs change publishing target, not build stage. Phase
 
 ## Verification
 
-- `ansible-playbook --syntax-check rpmbuild.yml` and `ansible-lint` pass on the new role.
+- `ansible-playbook --syntax-check rpmbuilder.yml` and `ansible-lint` pass on the new role.
 - On a provisioned builder: `copr-cli whoami` authenticates (the gated subcommand, per `goal.md`'s Done Condition); `copr-cli build <test-project> <SRPM>` accepts the submission (output format unverified — escape hatch: one real submission, record whether a build URL is printed).
 - Against the Forgejo instance: the upload returns HTTP 201, and `dnf config-manager` against the `.repo` URL resolves the uploaded package.
 - Endpoint compatibility for the target instance (docs verified at v17.0): the probe — `GET https://<instance>/api/packages/{owner}/rpm/{group}.repo` — returns HTTP 200 and the served `.repo` body matches the v17.0 documented shape before committing to the endpoint shapes.

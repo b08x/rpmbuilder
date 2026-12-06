@@ -1,6 +1,6 @@
 ---
 - name: Create or update COPR project and chroots
-  syncopated.rpmbuild.copr_project:
+  syncopated.rpmbuilder.copr_project:
     owner: "{{ copr_owner }}"
     project: "{{ copr_project }}"
     arches: "{{ copr_arches }}"

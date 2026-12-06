@@ -1,13 +1,13 @@
 ---
 tooling_assert_enabled: true
-tooling_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
-tooling_ee_image: "syncopated/rpmbuild-ee:dev"
+tooling_repo_dir: "{{ rpmbuilder_repo_dir | default('', true) }}"
+tooling_ee_image: "syncopated/rpmbuilder-ee:dev"
 tooling_ee_base_image: "registry.fedoraproject.org/fedora:rawhide"
 tooling_container_engine: "podman"
 tooling_verify_ee: true
 tooling_render_compose: false
 tooling_force_render: false
-tooling_compose_name: "{{ (tooling_repo_dir | basename) | default('rpmbuild', true) }}"
+tooling_compose_name: "{{ (tooling_repo_dir | basename) | default('rpmbuilder', true) }}"
 tooling_mock_escape_enabled: false
 tooling_mock_chroot: "fedora-rawhide-x86_64"
 tooling_mock_srpm_path: ""

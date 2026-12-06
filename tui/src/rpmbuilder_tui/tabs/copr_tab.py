@@ -7,8 +7,8 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, DataTable, Static
 
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.services.copr_client import (
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.services.copr_client import (
     CoprBuildSummary,
     CoprClientError,
     CoprPackageSummary,

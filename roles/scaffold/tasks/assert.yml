@@ -4,7 +4,7 @@
     that:
       - scaffold_repo_dir is defined
       - scaffold_repo_dir | length > 0
-    fail_msg: "scaffold_repo_dir (or rpmbuild_repo_dir) must be set to a non-empty directory path."
+    fail_msg: "scaffold_repo_dir (or rpmbuilder_repo_dir) must be set to a non-empty directory path."
 
 - name: Stat target scaffold_repo_dir
   ansible.builtin.stat:

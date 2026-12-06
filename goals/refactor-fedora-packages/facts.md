@@ -1,8 +1,8 @@
 # Facts
 
-- The repository is structured as a valid Ansible Collection (`galaxy.yml` with `namespace: syncopated`, `name: rpmbuild`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`).
+- The repository is structured as a valid Ansible Collection (`galaxy.yml` with `namespace: syncopated`, `name: rpmbuilder`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`).
 - Legacy `roles/builder`, `roles/packages`, and `scripts/` are removed and replaced by `fedora-packages`-aligned roles (`tooling`, `scaffold`, `validate`, `vendor`, `copr`), while `goals/copr-plugin-modules/` is preserved as historical record.
-- All roles are repo-agnostic, operating on a configured target repository path (`rpmbuild_repo_dir`) with fully parameterized COPR/GitHub owner and project defaults (no hardcoded personal owners) validated in each role's `tasks/assert.yml`.
+- All roles are repo-agnostic, operating on a configured target repository path (`rpmbuilder_repo_dir`) with fully parameterized COPR/GitHub owner and project defaults (no hardcoded personal owners) validated in each role's `tasks/assert.yml`.
 - An Ansible Execution Environment v3 (`execution-environment.yml` + `ansible-navigator.yml`) packages the Fedora Rawhide RPM toolchain (`copr-cli`, `rpkg`, `rpmdevtools`, `rpmlint`, `mock`, `python3-specfile`, `golang`, `cargo`, `rust-packaging`, `go-vendor-tools`, `pyproject-rpm-macros`, `cargo-rpm-macros`) matching `fedora-packages/Containerfile`.
 - The `tooling` role manages the containerized execution setup (`containers.podman` / EE verification) and provides an opt-in privileged `mock` escape-hatch path for reproducing inconclusive COPR build failures.
 - The `scaffold` role initializes and syncs `.copr/Makefile` (`make_srpm` contract), `.githooks/`, `.github/workflows/` (`validate`, `autoupdate`, `badges`), and spec templates (`source`, `bin`, `bun`, `electron`, `fish-plugin`, `font`, `go`, `icon-theme`, `nerd-fonts`, `python`, `rust`, `wallpaper`), and scaffolds new `packages/<name>/` directories.

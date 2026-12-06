@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from rpmbuild_tui.services.copr_client import (
+from rpmbuilder_tui.services.copr_client import (
     CoprClientError,
     CoprReadClient,
     CoprStatus,
@@ -79,7 +79,7 @@ def test_check_status_missing_sdk_returns_unavailable(tmp_path: Path, monkeypatc
     cfg = tmp_path / "copr"
     cfg.write_text("[copr-cli]\nusername = alice\n", encoding="utf-8")
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: False)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: False)
 
     client = CoprReadClient(config_path=cfg)
     status = client.check_status("alice")
@@ -95,9 +95,9 @@ def test_connected_client_lists_projects_packages_and_builds(
     cfg = tmp_path / "copr"
     cfg.write_text("[copr-cli]\nusername = alice\n", encoding="utf-8")
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
     monkeypatch.setattr(
-        "rpmbuild_tui.services.copr_client._build_sdk_client",
+        "rpmbuilder_tui.services.copr_client._build_sdk_client",
         lambda *_a, **_kw: _FakeCoprClient(),
     )
 
@@ -131,7 +131,7 @@ def test_list_projects_raises_copr_client_error_when_unavailable(tmp_path: Path)
 
 
 def test_has_copr_sdk_and_build_sdk_client(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client.load_module_util", lambda *_a: None)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client.load_module_util", lambda *_a: None)
     assert _has_copr_sdk(tmp_path) is False
     with pytest.raises(CoprClientError):
         _build_sdk_client(tmp_path / "copr", tmp_path)
@@ -154,7 +154,7 @@ def test_has_copr_sdk_and_build_sdk_client(tmp_path: Path, monkeypatch) -> None:
             return client.project_proxy.get(owner, project)
 
     monkeypatch.setattr(
-        "rpmbuild_tui.services.copr_client.load_module_util",
+        "rpmbuilder_tui.services.copr_client.load_module_util",
         lambda *_a: _FakeCoprMod(),
     )
     assert _has_copr_sdk(tmp_path) is True
@@ -193,9 +193,9 @@ def test_copr_client_api_errors_and_limit_slicing(tmp_path: Path, monkeypatch) -
             def get_list(_owner: str, _project: str) -> list[Any]:
                 raise RuntimeError("builds down")
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
     monkeypatch.setattr(
-        "rpmbuild_tui.services.copr_client._build_sdk_client",
+        "rpmbuilder_tui.services.copr_client._build_sdk_client",
         lambda *_a, **_kw: _FailingProxies(),
     )
 
@@ -214,12 +214,12 @@ def test_copr_client_check_status_sdk_error_returns_unavailable(
     cfg = tmp_path / "copr"
     cfg.write_text("[copr-cli]\nusername = alice\n", encoding="utf-8")
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
 
     def _boom(*_a: Any, **_kw: Any) -> Any:
         raise CoprClientError("invalid token")
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._build_sdk_client", _boom)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._build_sdk_client", _boom)
 
     status = CoprReadClient(config_path=cfg).check_status("alice")
     assert status.available is False
@@ -242,9 +242,9 @@ def test_copr_client_list_builds_respects_limit_and_missing_fields(
                     {"id": 3, "package_name": "pkg-c", "state": "failed"},
                 ]
 
-    monkeypatch.setattr("rpmbuild_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
+    monkeypatch.setattr("rpmbuilder_tui.services.copr_client._has_copr_sdk", lambda *_a, **_kw: True)
     monkeypatch.setattr(
-        "rpmbuild_tui.services.copr_client._build_sdk_client",
+        "rpmbuilder_tui.services.copr_client._build_sdk_client",
         lambda *_a, **_kw: _ManyBuildsClient(),
     )
 

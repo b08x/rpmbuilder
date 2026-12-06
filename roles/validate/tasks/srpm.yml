@@ -1,6 +1,6 @@
 ---
 - name: Build SRPMs for target packages
-  syncopated.rpmbuild.rpm_srpm:
+  syncopated.rpmbuilder.rpm_srpm:
     repo_dir: "{{ validate_repo_dir }}"
     packages: "{{ validate_packages }}"
     outdir: "{{ validate_srpm_out_dir }}"

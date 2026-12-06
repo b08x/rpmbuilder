@@ -1,7 +1,7 @@
 [project]
-name = "rpmbuild-tui"
+name = "rpmbuilder-tui"
 version = "0.1.0"
-description = "Textual TUI for the syncopated.rpmbuild Ansible collection"
+description = "Textual TUI for the syncopated.rpmbuilder Ansible collection"
 readme = "README.md"
 authors = [
     { name = "Robert Pannick", email = "rwpannick@gmail.com" }
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-rpmbuild-tui = "rpmbuild_tui.cli:main"
+rpmbuilder-tui = "rpmbuilder_tui.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

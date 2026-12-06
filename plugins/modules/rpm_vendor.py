@@ -39,7 +39,7 @@ author:
 
 EXAMPLES = r"""
 - name: Vendor dependencies for a Rust package
-  syncopated.rpmbuild.rpm_vendor:
+  syncopated.rpmbuilder.rpm_vendor:
     repo_dir: /workspace/repo
     package: ripgrep
     force: false

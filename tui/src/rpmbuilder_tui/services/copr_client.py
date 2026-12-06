@@ -6,8 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from rpmbuild_tui._module_utils import load_module_util
-from rpmbuild_tui.context import find_collection_root
+from rpmbuilder_tui._module_utils import load_module_util
+from rpmbuilder_tui.context import find_collection_root
 
 __all__ = [
     "CoprBuildSummary",

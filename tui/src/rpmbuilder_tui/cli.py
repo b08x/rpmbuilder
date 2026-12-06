@@ -4,8 +4,8 @@ import argparse
 import logging
 from collections.abc import Sequence
 
-from rpmbuild_tui.app import RpmbuildApp
-from rpmbuild_tui.context import AppContext
+from rpmbuilder_tui.app import RpmbuildApp
+from rpmbuilder_tui.context import AppContext
 
 __all__ = ["build_parser", "main"]
 
@@ -13,19 +13,19 @@ _logger = logging.getLogger(__name__)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the CLI argument parser for ``rpmbuild-tui``.
+    """Build the CLI argument parser for ``rpmbuilder-tui``.
 
     Returns:
         Configured ``argparse.ArgumentParser``.
     """
     parser = argparse.ArgumentParser(
-        prog="rpmbuild-tui",
-        description="Textual TUI for the syncopated.rpmbuild Ansible collection.",
+        prog="rpmbuilder-tui",
+        description="Textual TUI for the syncopated.rpmbuilder Ansible collection.",
     )
     parser.add_argument(
         "--repo-dir",
         default=None,
-        help="Path to the target RPM packages git repository (or RPMBUILD_REPO_DIR).",
+        help="Path to the target RPM packages git repository (or RPMBUILDER_REPO_DIR).",
     )
     parser.add_argument(
         "--copr-owner",
@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point for ``rpmbuild-tui``.
+    """CLI entry point for ``rpmbuilder-tui``.
 
     Args:
         argv: Optional argument list (defaults to ``sys.argv[1:]``).

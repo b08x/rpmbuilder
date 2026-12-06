@@ -3,11 +3,11 @@ from __future__ import annotations
 import pytest
 from textual.widgets import DataTable, Input, Select
 
-from rpmbuild_tui.app import RpmbuildApp
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.modals.add_package_modal import AddPackageModal
-from rpmbuild_tui.modals.bump_vendor_modal import BumpVendorModal
-from rpmbuild_tui.modals.confirm_modal import ConfirmModal
+from rpmbuilder_tui.app import RpmbuildApp
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.modals.add_package_modal import AddPackageModal
+from rpmbuilder_tui.modals.bump_vendor_modal import BumpVendorModal
+from rpmbuilder_tui.modals.confirm_modal import ConfirmModal
 
 
 async def test_packages_tab_populates_discovered_packages(

@@ -45,7 +45,7 @@ author:
 
 EXAMPLES = r"""
 - name: Bump package version in spec file
-  syncopated.rpmbuild.rpm_bump:
+  syncopated.rpmbuilder.rpm_bump:
     repo_dir: /workspace/repo
     package: ripgrep
     version: 14.1.1
@@ -86,7 +86,7 @@ from typing import Any
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils import (
         spec as spec_utils,
     )
 except ImportError:  # pragma: no cover - local pytest / direct execution

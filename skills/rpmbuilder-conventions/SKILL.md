@@ -1,14 +1,14 @@
 ---
-name: rpmbuild-conventions
-description: Project conventions, modularity baseline, variable scoping, verification commands, and fedora-packages reference contracts for the rpmbuild Ansible repository. Load before designing, implementing, refactoring, hardening, or verifying roles and playbooks.
+name: rpmbuilder-conventions
+description: Project conventions, modularity baseline, variable scoping, verification commands, and fedora-packages reference contracts for the rpmbuilder Ansible repository. Load before designing, implementing, refactoring, hardening, or verifying roles and playbooks.
 ---
 
-# rpmbuild Project Conventions
+# rpmbuilder Project Conventions
 
-## 1. Repository Skeleton (`/home/b08x/WorkspaceV3/Syncopated/ansibles/rpmbuild`)
+## 1. Repository Skeleton (`/home/b08x/WorkspaceV3/Syncopated/ansibles/rpmbuilder`)
 
 - **Entry playbooks**:
-  - `rpmbuild.yml` (42 lines, 1 play on `builder`, `become: true`, `gather_facts: true`, invokes role `builder` with tag `["builder"]`)
+  - `rpmbuilder.yml` (42 lines, 1 play on `builder`, `become: true`, `gather_facts: true`, invokes role `builder` with tag `["builder"]`)
   - `playbooks/builder.yml` (41 lines, identical play targeting `builder` -> role `builder`)
   - Note: `AGENTS.md` still references `setup_builder.yml` and `build_host`; the actual repository uses `playbooks/builder.yml` and `roles/builder`.
 - **Roles**:
@@ -32,7 +32,7 @@ description: Project conventions, modularity baseline, variable scoping, verific
 
 - **Tier 1 (Global / Group / Playbook)**:
   - `inventory/group_vars/all.yml`: unprefixed `user.*`, `mock_cache_dir`.
-  - `rpmbuild.yml` & `playbooks/builder.yml`: inline play `vars:` set `build_host_user`, `mock_config`, `build_host_*`, and `packages_*` (legacy prefixing from pre-rename `build_host`).
+  - `rpmbuilder.yml` & `playbooks/builder.yml`: inline play `vars:` set `build_host_user`, `mock_config`, `build_host_*`, and `packages_*` (legacy prefixing from pre-rename `build_host`).
 - **Tier 2 (Role-scoped)**:
   - `roles/builder/vars/{Fedora,Rocky,AlmaLinux}.yml`: uses double-underscore grouping (`packages__build_host`, `packages__mock_deps`, `packages__dev_tools`, combined into `packages.build_host`), `mock_configs`, `mock_templates`, `_mock_targets`.
   - `roles/packages/defaults/main.yml`: `packages_*` for build_env (`packages_user`, `packages_create_directories`, `packages_setup_macros`, `packages_home_dir`, `packages_build_dir`, `packages_directories`) and `rpm_pipeline__*` double-underscore family for pipeline state (`rpm_pipeline__package_name`, `rpm_pipeline__mock_targets`, `rpm_pipeline__stage_*`, `rpm_pipeline__copr_*`, etc.).
@@ -68,12 +68,12 @@ description: Project conventions, modularity baseline, variable scoping, verific
   - **Ansible manages**: host RPM dev packages (`dnf`), `mock` group membership, `/etc/mock/*.cfg` & `/etc/mock/templates/*.tpl`, `/var/cache/mock`, user `~/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}` and `~/.rpmmacros`, and pipeline orchestration (`sources` -> `spec_workspace` -> `build` -> `publish`).
   - **Mock chroots / container layers manage**: clean-chroot buildroot sysroots (`/var/lib/mock/<target>`), `BuildRequires` installation inside chroots, and `rpmbuild` execution via `scripts/mock-build.sh`.
 - **Project verification commands** (non-mutating on controller/localhost):
-  - `ansible-playbook rpmbuild.yml --syntax-check`
+  - `ansible-playbook rpmbuilder.yml --syntax-check`
   - `ansible-lint` (version 25 / `ansible-core` 2.18+)
   - `pre-commit run --all-files`
-  - `ansible-playbook rpmbuild.yml --limit localhost --check --diff` (never run mutating plays on host workstation)
+  - `ansible-playbook rpmbuilder.yml --limit localhost --check --diff` (never run mutating plays on host workstation)
 - **Existing `goals/copr-plugin-modules/` plan**:
-  - Phase 1: `roles/copr` (install `copr-cli`, template `~/.config/copr` `[copr-cli]` INI with `username`, `login`, `token`, `copr_url`; verify with `copr-cli whoami`; wired into `rpmbuild.yml` behind `copr_enabled: false`) + `scripts/copr-build.sh` (`--chroot` / `--exclude-chroot`).
+  - Phase 1: `roles/copr` (install `copr-cli`, template `~/.config/copr` `[copr-cli]` INI with `username`, `login`, `token`, `copr_url`; verify with `copr-cli whoami`; wired into `rpmbuilder.yml` behind `copr_enabled: false`) + `scripts/copr-build.sh` (`--chroot` / `--exclude-chroot`).
   - Phase 2: `scripts/forgejo-publish.sh` (`PUT /api/packages/{owner}/rpm/{group}/upload`, HTTP 409 delete-then-reupload via `DELETE .../package/{name}/{version}/{architecture}`, `.repo` consumer URL).
 
 ---

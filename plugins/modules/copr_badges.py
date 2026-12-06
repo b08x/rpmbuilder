@@ -55,7 +55,7 @@ author:
 
 EXAMPLES = r"""
 - name: Update COPR status badges and README blocks
-  syncopated.rpmbuild.copr_badges:
+  syncopated.rpmbuilder.copr_badges:
     repo_dir: /workspace/repo
     owner: myuser
     project: fedora-packages
@@ -101,7 +101,7 @@ from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.urls import open_url
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils import (
         copr_api,
         repo as repo_utils,
     )

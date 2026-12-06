@@ -1,6 +1,6 @@
 ---
 - name: Run rpmlint per spec in repository
-  syncopated.rpmbuild.rpm_lint:
+  syncopated.rpmbuilder.rpm_lint:
     repo_dir: "{{ validate_repo_dir }}"
     packages: "{{ validate_packages }}"
   register: _validate_lint_result

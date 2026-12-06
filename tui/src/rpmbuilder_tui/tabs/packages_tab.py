@@ -6,8 +6,8 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Checkbox, DataTable
 
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.services.discovery import PackageInfo, discover_packages
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.services.discovery import PackageInfo, discover_packages
 
 __all__ = ["PackagesTab"]
 

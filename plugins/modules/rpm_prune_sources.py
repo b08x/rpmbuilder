@@ -37,12 +37,12 @@ author:
 
 EXAMPLES = r"""
 - name: Preview unreferenced source pruning in check mode
-  syncopated.rpmbuild.rpm_prune_sources:
+  syncopated.rpmbuilder.rpm_prune_sources:
     repo_dir: /workspace/repo
   check_mode: true
 
 - name: Prune unreferenced sources for specific package
-  syncopated.rpmbuild.rpm_prune_sources:
+  syncopated.rpmbuilder.rpm_prune_sources:
     repo_dir: /workspace/repo
     packages:
       - my-tool
@@ -94,7 +94,7 @@ from typing import Any
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils.spec import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils.spec import (
         SpecError,
         expand_spec,
     )

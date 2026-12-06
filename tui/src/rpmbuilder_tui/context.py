@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
-from rpmbuild_tui._module_utils import load_module_util
+from rpmbuilder_tui._module_utils import load_module_util
 
 __all__ = [
     "AppContext",
@@ -25,7 +25,7 @@ class ContextError(RuntimeError):
 
 
 def find_collection_root(start: Path | None = None) -> Path:
-    """Locate the ``syncopated.rpmbuild`` collection root directory.
+    """Locate the ``syncopated.rpmbuilder`` collection root directory.
 
     Walks upward from ``start`` (or this module's location) looking for a
     directory containing both ``galaxy.yml`` and ``playbooks/``. Falls back to
@@ -86,7 +86,7 @@ def _first_non_empty(*values: str | None) -> str:
 
 
 class AppContext(BaseModel):
-    """Resolved runtime context for the ``rpmbuild-tui`` application."""
+    """Resolved runtime context for the ``rpmbuilder-tui`` application."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -140,7 +140,7 @@ class AppContext(BaseModel):
             if collection_root
             else find_collection_root()
         )
-        raw_repo = repo_dir or environ.get("RPMBUILD_REPO_DIR") or Path.cwd()
+        raw_repo = repo_dir or environ.get("RPMBUILDER_REPO_DIR") or Path.cwd()
         resolved_repo = Path(raw_repo).expanduser().resolve()
 
         remote_owner, remote_repo = _read_git_remote_info(resolved_repo, resolved_collection)
@@ -159,7 +159,7 @@ class AppContext(BaseModel):
         resolved_copr_project = _first_non_empty(
             copr_project, environ.get("COPR_PROJECT"), resolved_git_repo
         )
-        resolved_packager = _first_non_empty(packager, environ.get("RPMBUILD_PACKAGER"))
+        resolved_packager = _first_non_empty(packager, environ.get("RPMBUILDER_PACKAGER"))
 
         return cls(
             repo_dir=resolved_repo,

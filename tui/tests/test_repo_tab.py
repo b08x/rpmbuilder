@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from textual.widgets import DataTable, TabbedContent
 
-from rpmbuild_tui.app import RpmbuildApp
-from rpmbuild_tui.context import AppContext
+from rpmbuilder_tui.app import RpmbuildApp
+from rpmbuilder_tui.context import AppContext
 
 
 async def test_repo_tab_lists_tools_and_runs_scaffold_and_tooling_playbooks(

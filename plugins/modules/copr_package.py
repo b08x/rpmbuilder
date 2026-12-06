@@ -93,14 +93,14 @@ author:
 
 EXAMPLES = r"""
 - name: Register SCM package in COPR
-  syncopated.rpmbuild.copr_package:
+  syncopated.rpmbuilder.copr_package:
     owner: myuser
     project: my-packages
     package: ripgrep
     clone_url: https://github.com/myuser/fedora-packages.git
 
 - name: Trigger build and watch until completion
-  syncopated.rpmbuild.copr_package:
+  syncopated.rpmbuilder.copr_package:
     owner: myuser
     project: my-packages
     package: ripgrep
@@ -143,7 +143,7 @@ from typing import Any, Callable
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils import copr_api
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils import copr_api
 except ImportError:  # pragma: no cover - local pytest / direct execution
     from plugins.module_utils import copr_api
 

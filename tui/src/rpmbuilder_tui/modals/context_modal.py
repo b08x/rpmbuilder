@@ -7,7 +7,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Static
 
-from rpmbuild_tui.context import AppContext
+from rpmbuilder_tui.context import AppContext
 
 __all__ = ["ContextModal"]
 

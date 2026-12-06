@@ -8,20 +8,20 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, Footer, Header, Static, TabbedContent, TabPane
 
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.modals.add_package_modal import AddPackageModal, AddPackageRequest
-from rpmbuild_tui.modals.bump_vendor_modal import BumpVendorModal, BumpVendorRequest
-from rpmbuild_tui.modals.confirm_modal import ConfirmModal
-from rpmbuild_tui.modals.context_modal import ContextModal
-from rpmbuild_tui.modals.copr_package_modal import CoprPackageModal, CoprPackageRequest
-from rpmbuild_tui.modals.copr_project_modal import CoprProjectModal, CoprProjectRequest
-from rpmbuild_tui.services.copr_client import CoprReadClient
-from rpmbuild_tui.services.discovery import list_scaffold_templates
-from rpmbuild_tui.services.runner import AnsibleRunner, LineCallback, RunnerError, RunnerResult
-from rpmbuild_tui.tabs.copr_tab import CoprClientProtocol, CoprTab
-from rpmbuild_tui.tabs.packages_tab import PackagesTab
-from rpmbuild_tui.tabs.repo_tab import RepoTab
-from rpmbuild_tui.widgets.output_drawer import OutputDrawer
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.modals.add_package_modal import AddPackageModal, AddPackageRequest
+from rpmbuilder_tui.modals.bump_vendor_modal import BumpVendorModal, BumpVendorRequest
+from rpmbuilder_tui.modals.confirm_modal import ConfirmModal
+from rpmbuilder_tui.modals.context_modal import ContextModal
+from rpmbuilder_tui.modals.copr_package_modal import CoprPackageModal, CoprPackageRequest
+from rpmbuilder_tui.modals.copr_project_modal import CoprProjectModal, CoprProjectRequest
+from rpmbuilder_tui.services.copr_client import CoprReadClient
+from rpmbuilder_tui.services.discovery import list_scaffold_templates
+from rpmbuilder_tui.services.runner import AnsibleRunner, LineCallback, RunnerError, RunnerResult
+from rpmbuilder_tui.tabs.copr_tab import CoprClientProtocol, CoprTab
+from rpmbuilder_tui.tabs.packages_tab import PackagesTab
+from rpmbuilder_tui.tabs.repo_tab import RepoTab
+from rpmbuilder_tui.widgets.output_drawer import OutputDrawer
 
 __all__ = ["RpmbuildApp", "RunnerProtocol"]
 
@@ -47,10 +47,10 @@ class RunnerProtocol(Protocol):
 
 
 class RpmbuildApp(App[None]):
-    """Textual TUI for the ``syncopated.rpmbuild`` Ansible collection."""
+    """Textual TUI for the ``syncopated.rpmbuilder`` Ansible collection."""
 
     CSS_PATH = "styles.tcss"
-    TITLE = "rpmbuild-tui"
+    TITLE = "rpmbuilder-tui"
     BINDINGS = [
         ("c", "toggle_check_mode", "Check Mode"),
         ("e", "toggle_ee_mode", "EE Mode"),
@@ -123,12 +123,12 @@ class RpmbuildApp(App[None]):
 
     def _base_extra_vars(self) -> dict[str, Any]:
         return {
-            "rpmbuild_repo_dir": self._target_repo_dir(),
-            "rpmbuild_copr_owner": self.context.copr_owner,
-            "rpmbuild_copr_project": self.context.copr_project,
-            "rpmbuild_git_owner": self.context.git_owner,
-            "rpmbuild_git_repo": self.context.git_repo,
-            "rpmbuild_packager": self.context.packager,
+            "rpmbuilder_repo_dir": self._target_repo_dir(),
+            "rpmbuilder_copr_owner": self.context.copr_owner,
+            "rpmbuilder_copr_project": self.context.copr_project,
+            "rpmbuilder_git_owner": self.context.git_owner,
+            "rpmbuilder_git_repo": self.context.git_repo,
+            "rpmbuilder_packager": self.context.packager,
         }
 
     async def _run_playbook(
@@ -151,7 +151,7 @@ class RpmbuildApp(App[None]):
                 check_mode=check,
                 ee_mode=self.context.ee_mode,
                 on_line=drawer.append_line,
-                env={"RPMBUILD_REPO_DIR": str(self.context.repo_dir)},
+                env={"RPMBUILDER_REPO_DIR": str(self.context.repo_dir)},
             )
         except RunnerError as exc:
             _logger.error("Playbook execution failed: %s", exc)

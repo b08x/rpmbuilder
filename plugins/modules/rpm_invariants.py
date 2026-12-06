@@ -36,11 +36,11 @@ author:
 
 EXAMPLES = r"""
 - name: Run all package invariant checks
-  syncopated.rpmbuild.rpm_invariants:
+  syncopated.rpmbuilder.rpm_invariants:
     repo_dir: /workspace/repo
 
 - name: Check specific packages without template checks
-  syncopated.rpmbuild.rpm_invariants:
+  syncopated.rpmbuilder.rpm_invariants:
     repo_dir: /workspace/repo
     packages:
       - my-tool
@@ -83,11 +83,11 @@ from pathlib import Path
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils.repo import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils.repo import (
         discover_package_dirs,
         list_tracked_files,
     )
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils.spec import (
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils.spec import (
         SpecError,
         expand_spec,
         find_unreplaced_placeholders,

@@ -15,7 +15,7 @@ def ensure_module_utils_path(collection_root: Path) -> Path:
     """Add ``<collection_root>/plugins/module_utils`` to ``sys.path`` if present.
 
     Args:
-        collection_root: Root directory of the ``syncopated.rpmbuild`` collection.
+        collection_root: Root directory of the ``syncopated.rpmbuilder`` collection.
 
     Returns:
         Resolved path to the ``plugins/module_utils`` directory.
@@ -49,7 +49,7 @@ def load_module_util(name: str, collection_root: Path) -> ModuleType | None:
 
     Args:
         name: Module stem name (e.g. ``"repo"``, ``"spec"``, ``"copr_api"``).
-        collection_root: Root directory of the ``syncopated.rpmbuild`` collection.
+        collection_root: Root directory of the ``syncopated.rpmbuilder`` collection.
 
     Returns:
         Loaded module object, or ``None`` if the file does not exist or fails to load.

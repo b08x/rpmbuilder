@@ -1,14 +1,14 @@
 ---
 scaffold_assert_enabled: true
-scaffold_repo_dir: "{{ rpmbuild_repo_dir | default('', true) }}"
+scaffold_repo_dir: "{{ rpmbuilder_repo_dir | default('', true) }}"
 scaffold_sync_repo_files: true
 scaffold_package_name: ""
 scaffold_package_kind: bin
-scaffold_copr_owner: "{{ rpmbuild_copr_owner | default('', true) }}"
-scaffold_copr_project: "{{ rpmbuild_copr_project | default('', true) }}"
-scaffold_git_owner: "{{ rpmbuild_git_owner | default('', true) }}"
-scaffold_git_repo: "{{ rpmbuild_git_repo | default('', true) }}"
-scaffold_packager: "{{ rpmbuild_packager | default('', true) }}"
+scaffold_copr_owner: "{{ rpmbuilder_copr_owner | default('', true) }}"
+scaffold_copr_project: "{{ rpmbuilder_copr_project | default('', true) }}"
+scaffold_git_owner: "{{ rpmbuilder_git_owner | default('', true) }}"
+scaffold_git_repo: "{{ rpmbuilder_git_repo | default('', true) }}"
+scaffold_packager: "{{ rpmbuilder_packager | default('', true) }}"
 scaffold_force: false
 scaffold_package_vars: {}
 

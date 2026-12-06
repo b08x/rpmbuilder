@@ -17,6 +17,6 @@ galaxy_info:
   galaxy_tags:
     - copr
     - rpm
-    - rpmbuild
+    - rpmbuilder
     - fedora
     - packaging

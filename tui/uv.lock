@@ -1373,7 +1373,7 @@ wheels = [
 ]
 
 [[package]]
-name = "rpmbuild-tui"
+name = "rpmbuilder-tui"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

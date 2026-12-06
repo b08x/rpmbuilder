@@ -39,7 +39,7 @@ author:
 
 EXAMPLES = r"""
 - name: Prune old COPR builds keeping newest finished build per package
-  syncopated.rpmbuild.copr_prune_builds:
+  syncopated.rpmbuilder.copr_prune_builds:
     owner: myuser
     project: my-packages
     keep_per_package: 1
@@ -81,7 +81,7 @@ from typing import Any
 from ansible.module_utils.basic import AnsibleModule
 
 try:
-    from ansible_collections.syncopated.rpmbuild.plugins.module_utils import copr_api
+    from ansible_collections.syncopated.rpmbuilder.plugins.module_utils import copr_api
 except ImportError:  # pragma: no cover - local pytest / direct execution
     from plugins.module_utils import copr_api
 

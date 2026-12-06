@@ -1,10 +1,10 @@
 {
   "goalSlug": "refactor-fedora-packages",
-  "title": "Refactor syncopated.rpmbuild Collection to Mirror fedora-packages",
+  "title": "Refactor syncopated.rpmbuilder Collection to Mirror fedora-packages",
   "facts": [
     {
       "id": "fact-1",
-      "text": "The repository is structured as a valid Ansible Collection (`galaxy.yml` with `namespace: syncopated`, `name: rpmbuild`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`).",
+      "text": "The repository is structured as a valid Ansible Collection (`galaxy.yml` with `namespace: syncopated`, `name: rpmbuilder`, `meta/runtime.yml`, `roles/`, `playbooks/`, `plugins/modules/`, `plugins/module_utils/`).",
       "comment": "",
       "recommendedAutomatedVerification": true,
       "automatedVerification": true
@@ -18,7 +18,7 @@
     },
     {
       "id": "fact-3",
-      "text": "All roles are repo-agnostic, operating on a configured target repository path (`rpmbuild_repo_dir`) with fully parameterized COPR/GitHub owner and project defaults (no hardcoded personal owners) validated in each role's `tasks/assert.yml`.",
+      "text": "All roles are repo-agnostic, operating on a configured target repository path (`rpmbuilder_repo_dir`) with fully parameterized COPR/GitHub owner and project defaults (no hardcoded personal owners) validated in each role's `tasks/assert.yml`.",
       "comment": "",
       "recommendedAutomatedVerification": true,
       "automatedVerification": true

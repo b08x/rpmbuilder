@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from rpmbuild_tui._module_utils import ensure_module_utils_path, load_module_util
+from rpmbuilder_tui._module_utils import ensure_module_utils_path, load_module_util
 
 
 def test_ensure_module_utils_path_adds_existing_dir_once(

@@ -7,14 +7,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from textual.widgets import Input, RichLog, Static, TabbedContent
 
-from rpmbuild_tui import cli
-from rpmbuild_tui.app import RpmbuildApp
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.modals.bump_vendor_modal import BumpVendorModal
-from rpmbuild_tui.modals.confirm_modal import ConfirmModal
-from rpmbuild_tui.modals.context_modal import ContextModal
-from rpmbuild_tui.services.runner import RunnerError
-from rpmbuild_tui.widgets.output_drawer import OutputDrawer
+from rpmbuilder_tui import cli
+from rpmbuilder_tui.app import RpmbuildApp
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.modals.bump_vendor_modal import BumpVendorModal
+from rpmbuilder_tui.modals.confirm_modal import ConfirmModal
+from rpmbuilder_tui.modals.context_modal import ContextModal
+from rpmbuilder_tui.services.runner import RunnerError
+from rpmbuilder_tui.widgets.output_drawer import OutputDrawer
 
 
 async def test_app_shell_tabs_and_keybinding_toggles(
@@ -120,9 +120,9 @@ async def test_output_drawer_appends_lines(
         assert len(rich_log.lines) >= 1
 
 
-def test_cli_main_launches_rpmbuild_app(tmp_path: Path) -> None:
+def test_cli_main_launches_rpmbuilder_app(tmp_path: Path) -> None:
     fake_app = MagicMock()
-    with patch("rpmbuild_tui.cli.RpmbuildApp", return_value=fake_app) as app_cls:
+    with patch("rpmbuilder_tui.cli.RpmbuildApp", return_value=fake_app) as app_cls:
         exit_code = cli.main(
             [
                 "--repo-dir",
@@ -256,9 +256,9 @@ async def test_run_playbook_maps_repo_dir_and_passes_env_for_ee_mode(
         call = fake_runner.calls[0]
         assert call["ee_mode"] is ee_mode
         expected_repo_var = "/app" if ee_mode else str(ctx.repo_dir)
-        assert call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert call["extra_vars"]["rpmbuilder_repo_dir"] == expected_repo_var
         assert call["extra_vars"]["validate_repo_dir"] == expected_repo_var
-        assert call["env"] == {"RPMBUILD_REPO_DIR": str(ctx.repo_dir)}
+        assert call["env"] == {"RPMBUILDER_REPO_DIR": str(ctx.repo_dir)}
 
 
 @pytest.mark.parametrize("ee_mode", [False, True])
@@ -271,7 +271,7 @@ async def test_repo_tab_buttons_map_role_repo_dir_for_ee_mode(
     ctx = app_context.model_copy(update={"ee_mode": ee_mode})
     app = RpmbuildApp(context=ctx, runner=fake_runner, copr_client=fake_copr_connected)
     expected_repo_var = "/app" if ee_mode else str(ctx.repo_dir)
-    expected_env = {"RPMBUILD_REPO_DIR": str(ctx.repo_dir)}
+    expected_env = {"RPMBUILDER_REPO_DIR": str(ctx.repo_dir)}
 
     async with app.run_test(size=(120, 40)) as pilot:
         app.query_one("#main-tabs", TabbedContent).active = "tab-repo"
@@ -281,7 +281,7 @@ async def test_repo_tab_buttons_map_role_repo_dir_for_ee_mode(
         await pilot.pause()
         sync_call = fake_runner.calls[-1]
         assert sync_call["playbook"] == "scaffold.yml"
-        assert sync_call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert sync_call["extra_vars"]["rpmbuilder_repo_dir"] == expected_repo_var
         assert sync_call["extra_vars"]["scaffold_repo_dir"] == expected_repo_var
         assert sync_call["env"] == expected_env
 
@@ -289,6 +289,6 @@ async def test_repo_tab_buttons_map_role_repo_dir_for_ee_mode(
         await pilot.pause()
         tooling_call = fake_runner.calls[-1]
         assert tooling_call["playbook"] == "tooling.yml"
-        assert tooling_call["extra_vars"]["rpmbuild_repo_dir"] == expected_repo_var
+        assert tooling_call["extra_vars"]["rpmbuilder_repo_dir"] == expected_repo_var
         assert tooling_call["extra_vars"]["tooling_repo_dir"] == expected_repo_var
         assert tooling_call["env"] == expected_env

@@ -1,6 +1,6 @@
 ---
 - name: Generate COPR badge JSONs and update README blocks
-  syncopated.rpmbuild.copr_badges:
+  syncopated.rpmbuilder.copr_badges:
     repo_dir: "{{ copr_repo_dir }}"
     owner: "{{ copr_owner }}"
     project: "{{ copr_project }}"

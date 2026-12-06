@@ -1,13 +1,13 @@
-# Agent Guide: `syncopated.rpmbuild` Collection
+# Agent Guide: `syncopated.rpmbuilder` Collection
 
 ## Overview
 
-This repository is the `syncopated.rpmbuild` Ansible Collection (`galaxy.yml` + `meta/runtime.yml`). It provides repo-agnostic RPM packaging automation through five roles (`tooling`, `scaffold`, `validate`, `vendor`, `copr`), ten custom Python modules (`plugins/modules/`), three shared module utilities (`plugins/module_utils/`), and a Fedora Rawhide Execution Environment v3 (`execution-environment.yml` + `ansible-navigator.yml`).
+This repository is the `syncopated.rpmbuilder` Ansible Collection (`galaxy.yml` + `meta/runtime.yml`). It provides repo-agnostic RPM packaging automation through five roles (`tooling`, `scaffold`, `validate`, `vendor`, `copr`), ten custom Python modules (`plugins/modules/`), three shared module utilities (`plugins/module_utils/`), and a Fedora Rawhide Execution Environment v3 (`execution-environment.yml` + `ansible-navigator.yml`).
 
 ## Architecture & Layout
 
 ```text
-├── galaxy.yml                     # Collection manifest (syncopated.rpmbuild)
+├── galaxy.yml                     # Collection manifest (syncopated.rpmbuilder)
 ├── meta/runtime.yml               # requires_ansible: ">=2.15.0"
 ├── execution-environment.yml      # EE v3 (registry.fedoraproject.org/fedora:rawhide)
 ├── ansible-navigator.yml          # Podman EE runner & mounts
@@ -15,8 +15,8 @@ This repository is the `syncopated.rpmbuild` Ansible Collection (`galaxy.yml` + 
 ├── .ansible-lint                  # Production profile lint rules
 ├── inventory/
 │   ├── hosts.yml                  # localhost & builder group
-│   └── group_vars/all.yml         # Tier 1 rpmbuild_* variables
-├── rpmbuild.yml                   # Root entrypoint importing playbooks/*.yml
+│   └── group_vars/all.yml         # Tier 1 rpmbuilder_* variables
+├── rpmbuilder.yml                   # Root entrypoint importing playbooks/*.yml
 ├── playbooks/
 │   ├── tooling.yml                # Single-role controller -> tooling
 │   ├── scaffold.yml               # Single-role controller -> scaffold
@@ -57,7 +57,7 @@ All roles, playbooks, and modules follow these strict invariants:
   - Tasks: `<= 5` lines of operational logic and `<= 4` module arguments.
   - Playbooks: Pure controllers with one primary role per play.
 - **Variable Scoping**:
-  - **Tier 1 (`inventory/group_vars/all.yml`)**: Global `rpmbuild_*` variables (`rpmbuild_repo_dir`, `rpmbuild_copr_owner`, `rpmbuild_copr_project`, `rpmbuild_git_owner`, `rpmbuild_git_repo`, `rpmbuild_packager`) driven by environment lookups with empty defaults (no hardcoded personal owners).
+  - **Tier 1 (`inventory/group_vars/all.yml`)**: Global `rpmbuilder_*` variables (`rpmbuilder_repo_dir`, `rpmbuilder_copr_owner`, `rpmbuilder_copr_project`, `rpmbuilder_git_owner`, `rpmbuilder_git_repo`, `rpmbuilder_packager`) driven by environment lookups with empty defaults (no hardcoded personal owners).
   - **Tier 2 (`roles/<role>/defaults/main.yml`, `vars/main.yml`)**: Strictly prefixed `<role>_*`. Every role includes `<role>_assert_enabled: true` and `<role>_force: false`.
   - **Registered variables**: Private role-prefixed (`_<role>_*`).
 - **Pre-Flight Assertions**: Every role executes `tasks/assert.yml` early to validate required paths, owners, and parameters.
@@ -73,10 +73,10 @@ Run all verification checks from the repository root:
 ansible-galaxy collection install . -p ./.ansible/collections --force
 
 # 1. Playbook syntax check
-ansible-playbook rpmbuild.yml playbooks/*.yml --syntax-check
+ansible-playbook rpmbuilder.yml playbooks/*.yml --syntax-check
 
 # 2. Pre-flight assertion check (non-mutating)
-RPMBUILD_REPO_DIR=/path/to/repo ansible-playbook playbooks/validate.yml --tags assert --check
+RPMBUILDER_REPO_DIR=/path/to/repo ansible-playbook playbooks/validate.yml --tags assert --check
 
 # 3. Ansible lint (zero errors, zero warnings)
 ansible-lint
@@ -94,5 +94,5 @@ ansible-galaxy collection build --force
 ## Execution Environment v3
 
 - **`execution-environment.yml`**: Builds on `registry.fedoraproject.org/fedora:rawhide` via `/usr/bin/dnf5` with `copr-cli`, `python3-copr`, `rpkg`, `rpmdevtools`, `rpmlint`, `mock`, `python3-specfile`, `golang`, `cargo`, `rust-packaging`, `go-vendor-tools`, `pyproject-rpm-macros`, `cargo-rpm-macros`, `git`, `make`, and `curl`.
-- **`ansible-navigator.yml`**: Targets `syncopated/rpmbuild-ee:dev` via Podman, mounting `${HOME}/.config/copr` read-only and `${RPMBUILD_REPO_DIR:-.}` at `/app`.
+- **`ansible-navigator.yml`**: Targets `syncopated/rpmbuilder-ee:dev` via Podman, mounting `${HOME}/.config/copr` read-only and `${RPMBUILDER_REPO_DIR:-.}` at `/app`.
 - **Host Safety**: Never execute mutating playbooks directly against `localhost` without an isolated target repo or Execution Environment container.

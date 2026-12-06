@@ -3,12 +3,12 @@ from __future__ import annotations
 import pytest
 from textual.widgets import Button, Checkbox, DataTable, Input, Static, TabbedContent
 
-from rpmbuild_tui.app import RpmbuildApp
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.modals.confirm_modal import ConfirmModal
-from rpmbuild_tui.modals.copr_package_modal import CoprPackageModal
-from rpmbuild_tui.modals.copr_project_modal import CoprProjectModal
-from rpmbuild_tui.services.copr_client import (
+from rpmbuilder_tui.app import RpmbuildApp
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.modals.confirm_modal import ConfirmModal
+from rpmbuilder_tui.modals.copr_package_modal import CoprPackageModal
+from rpmbuilder_tui.modals.copr_project_modal import CoprProjectModal
+from rpmbuilder_tui.services.copr_client import (
     CoprBuildSummary,
     CoprClientError,
     CoprPackageSummary,

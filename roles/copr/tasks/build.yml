@@ -1,6 +1,6 @@
 ---
 - name: Trigger and optionally watch COPR package builds
-  syncopated.rpmbuild.copr_package:
+  syncopated.rpmbuilder.copr_package:
     owner: "{{ copr_owner }}"
     project: "{{ copr_project }}"
     package: "{{ item }}"

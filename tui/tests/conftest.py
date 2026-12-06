@@ -6,15 +6,15 @@ from typing import Any
 
 import pytest
 
-from rpmbuild_tui.context import AppContext
-from rpmbuild_tui.services.copr_client import (
+from rpmbuilder_tui.context import AppContext
+from rpmbuilder_tui.services.copr_client import (
     CoprBuildSummary,
     CoprClientError,
     CoprPackageSummary,
     CoprProjectSummary,
     CoprStatus,
 )
-from rpmbuild_tui.services.runner import LineCallback, RunnerResult
+from rpmbuilder_tui.services.runner import LineCallback, RunnerResult
 
 
 class FakeRunner:

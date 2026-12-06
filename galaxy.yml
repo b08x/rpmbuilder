@@ -1,6 +1,6 @@
 ---
 namespace: syncopated
-name: rpmbuild
+name: rpmbuilder
 version: 1.0.0
 readme: README.md
 authors:
@@ -12,12 +12,12 @@ tags:
   - linux
   - tools
   - rpm
-  - rpmbuild
+  - rpmbuilder
   - fedora
   - copr
   - packaging
   - containers
-repository: https://github.com/syncopated/rpmbuild
+repository: https://github.com/b08x/rpmbuilder
 dependencies:
   containers.podman: ">=1.15.0"
 build_ignore:

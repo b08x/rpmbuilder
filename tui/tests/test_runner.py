@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from rpmbuild_tui.services.runner import AnsibleRunner, RunnerError, RunnerResult
+from rpmbuilder_tui.services.runner import AnsibleRunner, RunnerError, RunnerResult
 
 
 def test_build_command_ansible_playbook_with_check_and_extra_vars(tmp_path: Path) -> None:
@@ -160,19 +160,19 @@ async def test_run_playbook_merges_env_when_provided(
         return _FakeProcess([b"PLAY [validate]\n"], returncode=0)
 
     monkeypatch.setattr("asyncio.create_subprocess_exec", _fake_exec)
-    monkeypatch.setenv("RPMBUILD_TEST_SENTINEL", "present")
+    monkeypatch.setenv("RPMBUILDER_TEST_SENTINEL", "present")
 
     runner = AnsibleRunner(collection_root=tmp_path)
     await runner.run_playbook(
         "validate.yml",
         ee_mode=True,
-        env={"RPMBUILD_REPO_DIR": "/tmp/target-repo"},
+        env={"RPMBUILDER_REPO_DIR": "/tmp/target-repo"},
     )
 
     passed_env = captured_calls[0]["kwargs"]["env"]
     assert passed_env is not None
-    assert passed_env["RPMBUILD_REPO_DIR"] == "/tmp/target-repo"
-    assert passed_env["RPMBUILD_TEST_SENTINEL"] == "present"
+    assert passed_env["RPMBUILDER_REPO_DIR"] == "/tmp/target-repo"
+    assert passed_env["RPMBUILDER_TEST_SENTINEL"] == "present"
 
 
 @pytest.mark.asyncio

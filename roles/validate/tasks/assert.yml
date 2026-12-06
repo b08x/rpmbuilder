@@ -4,7 +4,7 @@
     that:
       - validate_repo_dir is defined
       - validate_repo_dir | length > 0
-    fail_msg: "validate_repo_dir (or rpmbuild_repo_dir) must be non-empty"
+    fail_msg: "validate_repo_dir (or rpmbuilder_repo_dir) must be non-empty"
     quiet: true
 
 - name: Stat target validate_repo_dir
